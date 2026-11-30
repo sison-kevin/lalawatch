@@ -37,7 +37,7 @@ export default function MovieRowScroller({
       <button
         type="button"
         onClick={scrollLeft}
-        className="absolute left-2 top-1/2 z-50 -translate-y-1/2 rounded-full bg-black/70 p-3 text-white opacity-0 backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-black/90 group-hover:opacity-100"
+        className="absolute left-2 top-1/2 z-50 -translate-y-1/2 rounded-full border border-border bg-card/90 p-3 text-foreground opacity-0 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-accent group-hover:opacity-100"
         aria-label="Scroll left"
       >
         <ChevronLeft size={28} />
@@ -46,7 +46,7 @@ export default function MovieRowScroller({
       {/* MOVIES */}
       <div
         ref={scrollRef}
-        className="flex gap-6 overflow-x-auto pb-4 scrollbar-hide"
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-5 scrollbar-hide sm:gap-6"
       >
         {children}
       </div>
@@ -55,7 +55,7 @@ export default function MovieRowScroller({
       <button
         type="button"
         onClick={scrollRight}
-        className="absolute right-2 top-1/2 z-50 -translate-y-1/2 rounded-full bg-black/70 p-3 text-white opacity-0 backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-black/90 group-hover:opacity-100"
+        className="absolute right-2 top-1/2 z-50 -translate-y-1/2 rounded-full border border-border bg-card/90 p-3 text-foreground opacity-0 shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-110 hover:bg-accent group-hover:opacity-100"
         aria-label="Scroll right"
       >
         <ChevronRight size={28} />

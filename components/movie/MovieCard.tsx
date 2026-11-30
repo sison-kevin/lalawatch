@@ -65,11 +65,10 @@ export default function MovieCard({
       }
     >
       <div
-        className="group min-w-[400px] cursor-pointer
+        className="group min-w-[260px] max-w-[400px] cursor-pointer
           transition-all duration-300 ease-out
-          hover:scale-[1.04]
-          hover:z-20
-          hover:shadow-2xl"
+          hover:-translate-y-1 hover:z-20
+          sm:min-w-[320px]"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => {
           setHovered(false);
@@ -78,7 +77,7 @@ export default function MovieCard({
         }}
       >
         {/* VIDEO / IMAGE */}
-        <div className="relative h-[225px] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+        <div className="theme-surface relative aspect-video overflow-hidden rounded-[1.35rem] border border-border bg-secondary shadow-[0_12px_30px_-22px_rgba(20,30,25,0.25)] transition-shadow duration-300 group-hover:shadow-[0_20px_40px_-24px_rgba(20,30,25,0.4)]">
 
           {/* BACKDROP */}
           <Image
@@ -131,13 +130,13 @@ export default function MovieCard({
 
         {/* INFO */}
         <div className="mt-4">
-          <h3 className="line-clamp-1 text-xl font-semibold text-white">
+          <h3 className="line-clamp-1 text-lg font-bold text-foreground transition-colors group-hover:text-primary sm:text-xl">
             {title}
           </h3>
 
-          <div className="mt-2 flex items-center gap-3 text-sm text-zinc-400">
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground sm:gap-3 sm:text-sm">
 
-            <span className="flex items-center gap-1 text-red-500">
+            <span className="flex items-center gap-1 font-bold text-primary">
               <Star
                 size={14}
                 fill="currentColor"

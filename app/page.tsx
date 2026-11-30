@@ -1,15 +1,18 @@
-import HeroBanner from "@/components/layout/HeroBanner";
+import { toAnimeHeroItem } from "@/components/anime/anime-utils";
+import HeroBanner, { type HeroItem } from "@/components/layout/HeroBanner";
 import MovieRow from "@/components/movie/MovieRow";
+import { getPopularAnime } from "@/lib/anilist";
+import { comfortShowIds } from "@/lib/comfort-shows";
 
 import {
   getTrending,
   getPopular,
   getTopRated,
   getGenres,
+  getTVShowsByIds,
   getTrendingTV,
   getPopularTV,
   getTopRatedTV,
-  getMovieVideos,
 } from "@/lib/tmdb";
 
 export default async function HomePage() {
@@ -17,6 +20,7 @@ export default async function HomePage() {
   const [
     trending,
     trendingTV,
+    anime,
     popular,
     popularTV,
     topRated,
@@ -25,9 +29,11 @@ export default async function HomePage() {
     comedy,
     drama,
     animation,
+    comfortShows,
   ] = await Promise.all([
     getTrending(),
     getTrendingTV(),
+    getPopularAnime(1),
     getPopular(),
     getPopularTV(),
     getTopRated(),
@@ -36,30 +42,46 @@ export default async function HomePage() {
     getGenres(35),
     getGenres(18),
     getGenres(16),
+    getTVShowsByIds(comfortShowIds),
   ]);
 
-  // Pick a random featured movie
-  const featuredMovie =
-    trending.results[
-      Math.floor(Math.random() * trending.results.length)
-    ];
+  const featuredMovie = trending.results?.[0] ?? null;
+  const featuredTV = trendingTV.results?.[0] ?? null;
+  const featuredAnime = anime[0] ?? null;
 
-    console.log(featuredMovie);
-  // Fetch the trailer for that movie
-  const videos = await getMovieVideos(featuredMovie.id);
+  const featuredItems: HeroItem[] = [];
 
+  if (featuredMovie) {
+    featuredItems.push({
+      media: featuredMovie,
+      mediaType: "movie",
+    });
+  }
 
-console.log(videos);
+  if (featuredTV) {
+    featuredItems.push({
+      media: featuredTV,
+      mediaType: "tv",
+    });
+  }
+
+  if (featuredAnime) {
+    featuredItems.push(toAnimeHeroItem(featuredAnime, "Anime"));
+  }
 
   return (
-    <main className="min-h-screen bg-black">
+    <main className="min-h-screen bg-background">
 
-      <HeroBanner
-        movie={featuredMovie}
-        videos={videos.results}
-      />
+      <HeroBanner items={featuredItems} />
 
-      <div className="px-10 py-10">
+      <div className="mx-auto max-w-[1600px] space-y-3 px-4 py-10 sm:px-8 lg:px-10 lg:py-14">
+
+        <MovieRow
+          title="My Comfort Show"
+          movies={comfortShows}
+          type="tv"
+          viewMoreHref="/my-comfort-show"
+        />
 
         <MovieRow
           title="Trending Today"
