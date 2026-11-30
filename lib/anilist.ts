@@ -66,6 +66,12 @@ type AnimePageData = {
   };
 };
 
+type AnimeSearchPageData = {
+  Page: {
+    media: AniListAnimeSummary[];
+  };
+};
+
 type AnimeDetailsData = {
   Media: AniListAnimeDetails | null;
 };
@@ -146,7 +152,7 @@ async function fetchPopularAnimePage(page: number, perPage: number) {
 
 async function requestAniList<T>(
   query: string,
-  variables: Record<string, number>,
+  variables: Record<string, string | number>,
 ): Promise<T> {
   const response = await fetch(ANILIST_ENDPOINT, {
     method: "POST",
@@ -184,6 +190,29 @@ export async function getPopularAnime(perPage = 20, page = 1) {
 
 export async function getPopularAnimePage(page = 1, perPage = 50) {
   return fetchPopularAnimePage(page, perPage);
+}
+
+export async function searchAnime(query: string, page = 1) {
+  const data = await requestAniList<AnimeSearchPageData>(
+    `query SearchAnime($search: String, $page: Int) {
+      Page(page: $page, perPage: 8) {
+        media(search: $search, type: ANIME, sort: SEARCH_MATCH, isAdult: false) {
+          id
+          type
+          title { english romaji native }
+          coverImage { extraLarge large medium }
+          averageScore
+          popularity
+          episodes
+          seasonYear
+          format
+        }
+      }
+    }`,
+    { search: query, page },
+  );
+
+  return data.Page.media;
 }
 
 export async function getAnimeById(id: number) {

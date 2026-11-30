@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowDownWideNarrow,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Grid2X2,
@@ -12,7 +13,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TMDBTVEpisode, TMDBTVSeason } from "@/lib/tmdb";
 
 type TVEpisodesProps = {
@@ -33,6 +34,7 @@ export default function TVEpisodes({
 }: TVEpisodesProps) {
   const requestId = useRef(0);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const seasonMenuRef = useRef<HTMLDivElement>(null);
   const displayedSeasons = useMemo(() => {
     const availableSeasons = seasons.filter(
       (season) => season.episode_count > 0,
@@ -45,6 +47,7 @@ export default function TVEpisodes({
   const [selectedSeason, setSelectedSeason] = useState(
     displayedSeasons[0]?.season_number ?? 0,
   );
+  const [seasonMenuOpen, setSeasonMenuOpen] = useState(false);
   const [episodes, setEpisodes] = useState(initialEpisodes);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialError);
@@ -107,6 +110,30 @@ export default function TVEpisodes({
       );
   }, [episodes, searchTerm, sortOrder]);
 
+  useEffect(() => {
+    if (!seasonMenuOpen) return;
+
+    function closeSeasonMenu(event: MouseEvent) {
+      if (
+        seasonMenuRef.current &&
+        !seasonMenuRef.current.contains(event.target as Node)
+      ) {
+        setSeasonMenuOpen(false);
+      }
+    }
+
+    function closeSeasonMenuWithKeyboard(event: KeyboardEvent) {
+      if (event.key === "Escape") setSeasonMenuOpen(false);
+    }
+
+    document.addEventListener("mousedown", closeSeasonMenu);
+    document.addEventListener("keydown", closeSeasonMenuWithKeyboard);
+    return () => {
+      document.removeEventListener("mousedown", closeSeasonMenu);
+      document.removeEventListener("keydown", closeSeasonMenuWithKeyboard);
+    };
+  }, [seasonMenuOpen]);
+
   function scrollCarousel(direction: -1 | 1) {
     const carousel = carouselRef.current;
     if (!carousel) return;
@@ -130,30 +157,57 @@ export default function TVEpisodes({
         Episodes
       </h2>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-5">
-        <div>
-          <label htmlFor="episode-season" className="sr-only">
-            Select season
-          </label>
-          <select
+        <div ref={seasonMenuRef} className="relative">
+          <button
+            type="button"
             id="episode-season"
-            value={selectedSeason}
-            onChange={(event) => {
-              const nextSeason = Number(event.target.value);
-              setSelectedSeason(nextSeason);
-              void loadSeason(nextSeason);
-            }}
-            className="max-w-full cursor-pointer appearance-none rounded-lg bg-transparent pr-2 text-2xl font-extrabold text-foreground outline-none sm:text-3xl"
+            aria-haspopup="menu"
+            aria-expanded={seasonMenuOpen}
+            onClick={() => setSeasonMenuOpen((open) => !open)}
+            className="flex items-center gap-2 text-2xl font-extrabold text-foreground outline-none transition sm:text-3xl"
           >
-            {displayedSeasons.map((season) => (
-              <option
-                key={season.season_number}
-                value={season.season_number}
-                className="bg-card"
-              >
-                {season.name || `Season ${season.season_number}`}
-              </option>
-            ))}
-          </select>
+            {displayedSeasons.find(
+              (season) => season.season_number === selectedSeason,
+            )?.name || `Season ${selectedSeason}`}
+            <ChevronDown
+              size={20}
+              strokeWidth={2.5}
+              className={`mt-0.5 transition-transform ${
+                seasonMenuOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {seasonMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Select season"
+              className="absolute left-0 top-full z-30 mt-3 w-56 overflow-hidden rounded-lg border border-border bg-card py-2 shadow-2xl"
+            >
+              {displayedSeasons.map((season) => {
+                const isSelected = season.season_number === selectedSeason;
+                return (
+                  <button
+                    key={season.season_number}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSelectedSeason(season.season_number);
+                      setSeasonMenuOpen(false);
+                      void loadSeason(season.season_number);
+                    }}
+                    className={`flex w-full items-center px-4 py-2.5 text-left text-sm font-medium transition ${
+                      isSelected
+                        ? "bg-accent text-foreground"
+                        : "text-muted-foreground hover:bg-accent/70 hover:text-foreground"
+                    }`}
+                  >
+                    {season.name || `Season ${season.season_number}`}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <p className="mt-1 text-sm text-muted-foreground">
             {error
               ? "Episodes unavailable"

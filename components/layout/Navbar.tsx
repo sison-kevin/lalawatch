@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
+import AnimeSearchButton from "@/components/anime/AnimeSearchButton";
 import ThemeSwitcher from "@/components/layout/ThemeSwitcher";
 
 const links = [
@@ -15,6 +16,8 @@ const links = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const isAnimePage =
+    pathname === "/anime" || pathname.startsWith("/anime/");
 
   if (pathname === "/my-comfort-show") return null;
 
@@ -75,13 +78,17 @@ export default function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/search"
-            aria-label="Search movies and TV shows"
-            className="grid size-10 place-items-center rounded-full text-foreground/75 transition duration-200 hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Search size={19} strokeWidth={2.2} />
-          </Link>
+          {isAnimePage ? (
+            <AnimeSearchButton />
+          ) : (
+            <Link
+              href="/search"
+              aria-label="Search movies and TV shows"
+              className="grid size-10 place-items-center rounded-full text-foreground/75 transition duration-200 hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Search size={19} strokeWidth={2.2} />
+            </Link>
+          )}
           <ThemeSwitcher />
           <Link
             href="/movies"

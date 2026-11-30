@@ -249,15 +249,6 @@ npm run build
 npm start
 ```
 
-## Image Configuration
-
-`next.config.ts` allows optimized Next.js images from:
-
-- `image.tmdb.org`
-- The configured anime artwork host
-
-The app uses TMDB posters, backdrops, and profile images, plus anime cover and character artwork.
-
 ## Playback Notes
 
 The player is loaded inside an iframe from the configured external player service. Lalawatch constructs URLs using:
