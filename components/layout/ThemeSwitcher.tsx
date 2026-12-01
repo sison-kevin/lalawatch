@@ -109,7 +109,7 @@ export default function ThemeSwitcher() {
         aria-expanded={isOpen}
         aria-controls="lalawatch-theme-menu"
         onClick={() => setIsOpen((open) => !open)}
-        className="inline-flex size-10 items-center justify-center gap-2 rounded-full text-foreground/75 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto sm:px-3"
+        className="inline-flex size-9 items-center justify-center gap-2 rounded-full text-foreground/75 transition hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-10 sm:w-auto sm:px-3"
       >
         <Palette size={19} />
         <span className="hidden text-sm font-semibold sm:inline">Theme</span>
