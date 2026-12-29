@@ -26,6 +26,7 @@ export type TMDBPopularTitle = {
   release_date?: string | null;
   first_air_date?: string | null;
   popularity: number;
+  genres?: Array<{ id: number; name: string }>;
 };
 
 export type TMDBPopularPage = {
@@ -86,7 +87,7 @@ async function fetchFromTMDB(endpoint: string) {
   }
 }
 
-export async function getTrending() {
+export async function getTrending(): Promise<TMDBPopularPage> {
   const response = await fetch(
     `${BASE_URL}/trending/movie/day?api_key=${API_KEY}`
   );
@@ -95,7 +96,8 @@ export async function getTrending() {
     throw new Error("Failed to fetch trending movies");
   }
 
-  return response.json();
+  const data: TMDBPopularPage = await response.json();
+  return data;
 }
 
 export async function getPopular(page = 1): Promise<TMDBPopularPage> {
@@ -169,7 +171,7 @@ export async function getSimilar(id: number) {
   return fetchFromTMDB(`/movie/${id}/similar`);
 }
 
-export async function getTrendingTV() {
+export async function getTrendingTV(): Promise<TMDBPopularPage> {
   return fetchFromTMDB("/trending/tv/day");
 }
 

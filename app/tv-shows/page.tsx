@@ -8,16 +8,12 @@ export default async function TVShowsPage() {
     getPopularTV(),
   ]);
 
-  const featuredShow = trending.results?.[0] ?? null;
-
-  const featuredItems: HeroItem[] = featuredShow
-    ? [
-        {
-          media: featuredShow,
-          mediaType: "tv",
-        },
-      ]
-    : [];
+  const featuredItems: HeroItem[] = (trending.results ?? [])
+    .slice(0, 5)
+    .map((show) => ({
+      media: show,
+      mediaType: "tv",
+    }));
 
   return (
     <main className="min-h-screen bg-background">

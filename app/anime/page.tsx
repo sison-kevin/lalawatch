@@ -5,9 +5,9 @@ import { getPopularAnimePage } from "@/lib/anilist";
 
 export default async function AnimePage() {
   const anime = await getPopularAnimePage(1, 50);
-  const featuredItems: HeroItem[] = anime.results[0]
-    ? [toAnimeHeroItem(anime.results[0], "Anime")]
-    : [];
+  const featuredItems: HeroItem[] = anime.results
+    .slice(0, 5)
+    .map((item) => toAnimeHeroItem(item, "Anime"));
 
   return (
     <main className="min-h-screen bg-background">

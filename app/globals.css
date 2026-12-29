@@ -26,6 +26,7 @@
   --font-sans: "Trebuchet MS", "Avenir Next", sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: "Trebuchet MS", "Avenir Next", sans-serif;
+  --font-cinematic: var(--font-cinzel-decorative);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -211,6 +212,1033 @@
 
 .animate-rise-in {
   animation: rise-in 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes hero-image-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hero-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-hero-image {
+  animation: hero-image-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-hero-content {
+  animation: hero-content-in 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes hero-watch-cta {
+  0% {
+    opacity: 0.6;
+    transform: translateY(8px) scale(0.96);
+  }
+  70% {
+    transform: translateY(-2px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-hero-watch-cta {
+  animation: hero-watch-cta 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero-trailer-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100vw, 177.78svh);
+  height: max(100svh, 56.25vw);
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-watch-cta {
+    animation: none;
+  }
+}
+
+.comfort-section {
+  --comfort-ink: #403668;
+  --comfort-muted: #8171a7;
+  --comfort-purple: #8d71df;
+  --comfort-pink: #f398b7;
+  --comfort-section-border: rgb(177 151 225 / 24%);
+  --comfort-section-shadow: 0 18px 48px -36px rgb(76 49 121 / 38%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(255 255 255 / 90%), transparent 34%),
+    radial-gradient(ellipse at 90% 80%, rgb(221 249 236 / 65%), transparent 38%),
+    linear-gradient(135deg, #fff7f2 0%, #f6edff 52%, #f9f2ff 100%);
+  --comfort-view-bg: rgb(255 255 255 / 68%);
+  --comfort-view-border: rgb(178 151 228 / 38%);
+  --comfort-view-text: #7154c4;
+  --comfort-sticker-bg: linear-gradient(145deg, #fff0b9, #ffdb8d);
+  --comfort-sticker-ink: #9c64bf;
+  --comfort-card-border: rgb(255 255 255 / 76%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(55 38 88 / 55%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(63 45 102 / 55%);
+  --comfort-feature-outline: rgb(179 145 241 / 78%);
+  --comfort-feature-glow: rgb(177 142 241 / 37%);
+  --comfort-banner-bg: rgb(255 255 255 / 59%);
+  --comfort-banner-border: rgb(178 151 228 / 48%);
+  --comfort-mascot-bg: linear-gradient(145deg, #ffe9e8, #fff0c8);
+  --comfort-accent: #9f82e5;
+  --comfort-accent-strong: #8063d2;
+  --comfort-accent-contrast: #fff;
+  --comfort-control-bg: rgb(255 255 255 / 91%);
+  --comfort-control-hover-bg: #fff;
+  --comfort-control-ink: #765bc4;
+  --comfort-control-border: rgb(172 145 223 / 35%);
+  --comfort-dot: #d7c9ed;
+  --comfort-dot-active: #8869d7;
+  --comfort-chip: rgb(171 146 236 / 53%);
+  --comfort-skeleton: linear-gradient(90deg, #eadff5 20%, #f8eef9 40%, #eadff5 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #c0e8ed, #eacdf0 56%, #f9d6cb);
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  border: 1px solid var(--comfort-section-border);
+  border-radius: 2rem;
+  background: var(--comfort-background);
+  box-shadow: var(--comfort-section-shadow);
+  isolation: isolate;
+  transition: background 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
+}
+
+:root[data-theme="dark"] .comfort-section {
+  --comfort-ink: #f0e9ff;
+  --comfort-muted: #c1b4dc;
+  --comfort-section-border: rgb(194 167 255 / 22%);
+  --comfort-section-shadow: 0 20px 55px -34px rgb(0 0 0 / 72%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(106 81 143 / 32%), transparent 38%),
+    radial-gradient(ellipse at 90% 80%, rgb(65 99 86 / 23%), transparent 40%),
+    linear-gradient(135deg, #211b2e 0%, #282039 55%, #202b30 100%);
+  --comfort-view-bg: rgb(59 48 78 / 82%);
+  --comfort-view-border: rgb(197 171 255 / 32%);
+  --comfort-view-text: #d7c5ff;
+  --comfort-sticker-bg: linear-gradient(145deg, #564766, #64506f);
+  --comfort-sticker-ink: #ffe59b;
+  --comfort-card-border: rgb(236 225 255 / 30%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(0 0 0 / 75%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(0 0 0 / 80%);
+  --comfort-feature-outline: rgb(194 164 255 / 88%);
+  --comfort-feature-glow: rgb(172 139 240 / 30%);
+  --comfort-banner-bg: rgb(42 35 57 / 78%);
+  --comfort-banner-border: rgb(193 166 248 / 27%);
+  --comfort-mascot-bg: linear-gradient(145deg, #574354, #5c5140);
+  --comfort-accent: #a88be9;
+  --comfort-accent-strong: #8264c9;
+  --comfort-control-bg: rgb(48 40 63 / 94%);
+  --comfort-control-hover-bg: rgb(67 56 85 / 98%);
+  --comfort-control-ink: #e2d4ff;
+  --comfort-control-border: rgb(199 174 255 / 37%);
+  --comfort-dot: #675a79;
+  --comfort-dot-active: #c0aaff;
+  --comfort-chip: rgb(136 108 191 / 68%);
+  --comfort-skeleton: linear-gradient(90deg, #332b43 20%, #443755 40%, #332b43 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #46676a, #5d486c 56%, #72504f);
+}
+
+:root[data-theme="brown"] .comfort-section {
+  --comfort-ink: #4a352a;
+  --comfort-muted: #83695b;
+  --comfort-section-border: rgb(159 119 86 / 25%);
+  --comfort-section-shadow: 0 18px 48px -36px rgb(95 62 39 / 38%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(255 255 255 / 88%), transparent 34%),
+    radial-gradient(ellipse at 90% 80%, rgb(218 235 215 / 70%), transparent 38%),
+    linear-gradient(135deg, #fff8eb 0%, #f5e9db 55%, #f0eee3 100%);
+  --comfort-view-bg: rgb(255 252 245 / 78%);
+  --comfort-view-border: rgb(176 137 104 / 38%);
+  --comfort-view-text: #765437;
+  --comfort-sticker-bg: linear-gradient(145deg, #fff0c8, #f3d9a7);
+  --comfort-sticker-ink: #9474a8;
+  --comfort-card-border: rgb(255 252 242 / 82%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(79 54 37 / 55%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(79 54 37 / 58%);
+  --comfort-feature-outline: rgb(174 137 205 / 78%);
+  --comfort-feature-glow: rgb(171 132 200 / 32%);
+  --comfort-banner-bg: rgb(255 252 245 / 70%);
+  --comfort-banner-border: rgb(176 137 104 / 35%);
+  --comfort-mascot-bg: linear-gradient(145deg, #fff0e5, #fff1d2);
+  --comfort-accent: #9b7bbc;
+  --comfort-accent-strong: #7d5e9e;
+  --comfort-control-bg: rgb(255 252 245 / 94%);
+  --comfort-control-hover-bg: #fffdf8;
+  --comfort-control-ink: #765437;
+  --comfort-control-border: rgb(164 130 185 / 38%);
+  --comfort-dot: #d6c6d9;
+  --comfort-dot-active: #9476ad;
+  --comfort-chip: rgb(154 125 183 / 64%);
+  --comfort-skeleton: linear-gradient(90deg, #eee1d1 20%, #fbf3e7 40%, #eee1d1 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #c9ded6, #e8d5e9 56%, #f1d8c6);
+}
+
+:root[data-theme="glass"] .comfort-section {
+  --comfort-ink: #f4efff;
+  --comfort-muted: #d1c7e4;
+  --comfort-section-border: rgb(255 255 255 / 18%);
+  --comfort-section-shadow: 0 22px 60px -34px rgb(0 0 0 / 72%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(160 130 220 / 22%), transparent 38%),
+    radial-gradient(ellipse at 90% 80%, rgb(97 144 128 / 15%), transparent 40%),
+    linear-gradient(135deg, rgb(45 37 61 / 82%), rgb(37 34 52 / 76%));
+  --comfort-view-bg: rgb(255 255 255 / 12%);
+  --comfort-view-border: rgb(255 255 255 / 27%);
+  --comfort-view-text: #e6d9ff;
+  --comfort-sticker-bg: linear-gradient(145deg, rgb(255 238 195 / 26%), rgb(235 207 255 / 22%));
+  --comfort-sticker-ink: #ffe9a7;
+  --comfort-card-border: rgb(255 255 255 / 42%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(0 0 0 / 78%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(0 0 0 / 82%);
+  --comfort-feature-outline: rgb(212 188 255 / 83%);
+  --comfort-feature-glow: rgb(193 158 255 / 32%);
+  --comfort-banner-bg: rgb(255 255 255 / 10%);
+  --comfort-banner-border: rgb(255 255 255 / 22%);
+  --comfort-mascot-bg: linear-gradient(145deg, rgb(255 224 227 / 20%), rgb(255 239 193 / 18%));
+  --comfort-accent: #a98be6;
+  --comfort-accent-strong: #8063c9;
+  --comfort-control-bg: rgb(47 42 61 / 86%);
+  --comfort-control-hover-bg: rgb(67 59 83 / 96%);
+  --comfort-control-ink: #eee5ff;
+  --comfort-control-border: rgb(255 255 255 / 29%);
+  --comfort-dot: rgb(220 207 255 / 42%);
+  --comfort-dot-active: #d1baff;
+  --comfort-chip: rgb(171 146 236 / 64%);
+  --comfort-skeleton: linear-gradient(90deg, rgb(255 255 255 / 8%) 20%, rgb(213 194 255 / 17%) 40%, rgb(255 255 255 / 8%) 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #526e72, #695276 56%, #765b57);
+  backdrop-filter: blur(22px) saturate(125%);
+}
+
+:root[data-theme="pink"] .comfort-section {
+  --comfort-ink: #513047;
+  --comfort-muted: #936d86;
+  --comfort-section-border: rgb(220 142 177 / 28%);
+  --comfort-section-shadow: 0 18px 48px -36px rgb(139 64 105 / 35%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(255 255 255 / 88%), transparent 34%),
+    radial-gradient(ellipse at 90% 80%, rgb(231 245 230 / 62%), transparent 38%),
+    linear-gradient(135deg, #fff7f5 0%, #ffedf4 54%, #f7efff 100%);
+  --comfort-view-bg: rgb(255 255 255 / 74%);
+  --comfort-view-border: rgb(220 151 185 / 43%);
+  --comfort-view-text: #a65381;
+  --comfort-sticker-bg: linear-gradient(145deg, #fff0c7, #ffdbdd);
+  --comfort-sticker-ink: #bd6e9e;
+  --comfort-card-border: rgb(255 255 255 / 80%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(101 53 81 / 46%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(133 68 108 / 50%);
+  --comfort-feature-outline: rgb(232 151 195 / 85%);
+  --comfort-feature-glow: rgb(230 145 191 / 33%);
+  --comfort-banner-bg: rgb(255 255 255 / 65%);
+  --comfort-banner-border: rgb(220 151 185 / 40%);
+  --comfort-mascot-bg: linear-gradient(145deg, #ffe8ee, #fff1d5);
+  --comfort-accent: #c477a8;
+  --comfort-accent-strong: #a85f91;
+  --comfort-control-bg: rgb(255 255 255 / 93%);
+  --comfort-control-hover-bg: #fff;
+  --comfort-control-ink: #a65381;
+  --comfort-control-border: rgb(220 151 185 / 39%);
+  --comfort-dot: #edccdd;
+  --comfort-dot-active: #cd79a7;
+  --comfort-chip: rgb(191 135 193 / 59%);
+  --comfort-skeleton: linear-gradient(90deg, #f3dfe9 20%, #fff3f7 40%, #f3dfe9 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #c9e8e4, #f0d8eb 56%, #f8d9d4);
+}
+
+:root[data-theme="lavender"] .comfort-section {
+  --comfort-ink: #403361;
+  --comfort-muted: #7e70a0;
+  --comfort-section-border: rgb(162 139 216 / 30%);
+  --comfort-section-shadow: 0 18px 48px -36px rgb(78 56 129 / 38%);
+  --comfort-background:
+    radial-gradient(ellipse at 9% 8%, rgb(255 255 255 / 88%), transparent 34%),
+    radial-gradient(ellipse at 90% 80%, rgb(220 244 235 / 66%), transparent 38%),
+    linear-gradient(135deg, #fbf7ff 0%, #f0eaff 52%, #f8efff 100%);
+  --comfort-view-bg: rgb(255 255 255 / 73%);
+  --comfort-view-border: rgb(169 145 221 / 40%);
+  --comfort-view-text: #7053b1;
+  --comfort-sticker-bg: linear-gradient(145deg, #fff0bd, #f3dcff);
+  --comfort-sticker-ink: #8a65bd;
+  --comfort-card-border: rgb(255 255 255 / 82%);
+  --comfort-card-shadow: 0 12px 25px -18px rgb(57 43 90 / 52%);
+  --comfort-card-hover-shadow: 0 20px 34px -19px rgb(57 43 90 / 58%);
+  --comfort-feature-outline: rgb(166 137 231 / 82%);
+  --comfort-feature-glow: rgb(159 129 222 / 36%);
+  --comfort-banner-bg: rgb(255 255 255 / 64%);
+  --comfort-banner-border: rgb(169 145 221 / 42%);
+  --comfort-mascot-bg: linear-gradient(145deg, #ffe9ee, #fff1cf);
+  --comfort-accent: #9777da;
+  --comfort-accent-strong: #785abd;
+  --comfort-control-bg: rgb(255 255 255 / 92%);
+  --comfort-control-hover-bg: #fff;
+  --comfort-control-ink: #7053b1;
+  --comfort-control-border: rgb(169 145 221 / 40%);
+  --comfort-dot: #d9cdef;
+  --comfort-dot-active: #8869d7;
+  --comfort-chip: rgb(154 132 223 / 58%);
+  --comfort-skeleton: linear-gradient(90deg, #e7def4 20%, #faf6ff 40%, #e7def4 60%);
+  --comfort-artwork-placeholder: linear-gradient(145deg, #c2e5e8, #e1d3f0 56%, #f4d8df);
+}
+
+.comfort-heading,
+.comfort-title-wrap,
+.comfort-view-more,
+.comfort-break-banner,
+.comfort-pills {
+  display: flex;
+  align-items: center;
+}
+
+.comfort-heading {
+  position: relative;
+  z-index: 1;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.comfort-title-wrap {
+  min-width: 0;
+  gap: 0.7rem;
+}
+
+.comfort-title-sticker {
+  display: grid;
+  width: 2.7rem;
+  height: 2.7rem;
+  flex: none;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--comfort-sticker-bg);
+  color: var(--comfort-sticker-ink);
+  font-size: 1.65rem;
+  transform: rotate(-9deg);
+  box-shadow: 0 5px 14px rgb(203 155 79 / 18%);
+}
+
+.comfort-title {
+  color: var(--comfort-ink);
+  font-size: clamp(1.25rem, 2vw, 1.8rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.comfort-subtitle {
+  margin-top: 0.3rem;
+  color: var(--comfort-muted);
+  font-size: 0.77rem;
+}
+
+.comfort-subtitle span,
+.comfort-break-copy strong span {
+  color: #ef84aa;
+}
+
+.comfort-view-more {
+  flex: none;
+  gap: 0.35rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--comfort-view-border);
+  border-radius: 999px;
+  background: var(--comfort-view-bg);
+  color: var(--comfort-view-text);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 5px 15px rgb(125 91 183 / 9%);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.comfort-view-more:hover {
+  transform: translateX(2px);
+  box-shadow: 0 8px 18px rgb(125 91 183 / 16%);
+}
+
+.comfort-decoration {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.comfort-decoration-star {
+  top: 2.5rem;
+  right: 3.2rem;
+  color: #f5bf69;
+  font-size: 1.3rem;
+  animation: comfort-twinkle 2.8s ease-in-out infinite;
+}
+
+.comfort-decoration-heart {
+  top: 4.5rem;
+  right: 2rem;
+  color: #f5a1bc;
+  font-size: 0.85rem;
+  animation: comfort-twinkle 3.3s ease-in-out infinite 0.5s;
+}
+
+.comfort-carousel {
+  position: relative;
+  margin: 0 -0.3rem;
+}
+
+.comfort-track {
+  display: flex;
+  min-height: 22rem;
+  align-items: center;
+  gap: clamp(0.7rem, 1.5vw, 1.15rem);
+  overflow-x: auto;
+  padding: 1rem max(0.4rem, calc((100% - 19rem) / 2));
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.comfort-track::-webkit-scrollbar {
+  display: none;
+}
+
+.comfort-card {
+  position: relative;
+  width: clamp(10.5rem, 17vw, 13rem);
+  height: 16.5rem;
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  border: 1px solid var(--comfort-card-border);
+  border-radius: 1.4rem;
+  background: var(--comfort-artwork-placeholder);
+  box-shadow: var(--comfort-card-shadow);
+  transition:
+    width 430ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    height 430ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 280ms ease,
+    box-shadow 280ms ease;
+  animation: comfort-rise-in 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.comfort-card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.comfort-card:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.comfort-card:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+.comfort-card:nth-child(5) {
+  animation-delay: 280ms;
+}
+
+.comfort-card:hover {
+  z-index: 2;
+  transform: translateY(-5px) scale(1.015);
+  box-shadow: var(--comfort-card-hover-shadow);
+}
+
+.comfort-card.is-featured {
+  width: clamp(17rem, 27vw, 21rem);
+  height: 19.5rem;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 2px var(--comfort-feature-outline),
+    0 0 25px var(--comfort-feature-glow),
+    var(--comfort-card-shadow);
+}
+
+.comfort-card-link {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.comfort-artwork {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--comfort-artwork-placeholder);
+}
+
+.comfort-artwork-image {
+  object-fit: cover;
+  transition: transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.comfort-card:hover .comfort-artwork-image {
+  transform: scale(1.07);
+}
+
+.comfort-artwork-shade {
+  position: absolute;
+  inset: 20% 0 0;
+  background: linear-gradient(180deg, transparent 4%, rgb(23 20 34 / 13%) 32%, rgb(23 20 34 / 86%) 100%);
+}
+
+.comfort-card-copy {
+  position: absolute;
+  right: 0.95rem;
+  bottom: 1rem;
+  left: 0.95rem;
+  z-index: 1;
+  color: white;
+  text-shadow: 0 1px 5px rgb(20 16 32 / 38%);
+}
+
+.comfort-card-copy h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+  font-weight: 900;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.comfort-card.is-featured .comfort-card-copy {
+  right: 1.05rem;
+  bottom: 1.15rem;
+  left: 1.05rem;
+}
+
+.comfort-card.is-featured .comfort-card-copy h3 {
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+}
+
+.comfort-pills {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.comfort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.23rem;
+  max-width: 100%;
+  padding: 0.25rem 0.47rem;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 19%);
+  color: white;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.comfort-rating {
+  color: #ffe294;
+}
+
+.comfort-category {
+  background: var(--comfort-chip);
+}
+
+.comfort-overview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.55rem;
+  color: rgb(255 255 255 / 86%);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  text-shadow: 0 1px 5px rgb(20 16 32 / 55%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.comfort-pick {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.38rem 0.62rem;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  background: rgb(128 94 222 / 88%);
+  color: white;
+  font-size: 0.65rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(8px);
+}
+
+.comfort-favorite {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 2;
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 91%);
+  color: #db82a8;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgb(44 30 63 / 15%);
+  transition: transform 180ms ease, color 180ms ease;
+}
+
+.comfort-favorite:hover {
+  transform: scale(1.1);
+}
+
+.comfort-favorite.is-favorite {
+  color: #ed6e9d;
+  animation: comfort-heart-pop 380ms ease;
+}
+
+.comfort-play {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.9rem;
+  z-index: 1;
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  place-items: center;
+  border: 2px solid rgb(255 255 255 / 86%);
+  border-radius: 50%;
+  background: #fff;
+  color: #8c69dc;
+  box-shadow: 0 5px 15px rgb(25 18 42 / 25%);
+  transition: transform 200ms ease, background 200ms ease;
+}
+
+.comfort-card.is-featured .comfort-play {
+  right: 1rem;
+  bottom: 1.05rem;
+  width: 3rem;
+  height: 3rem;
+}
+
+.comfort-card:hover .comfort-play {
+  transform: scale(1.1) rotate(-5deg);
+  background: #fff4f8;
+}
+
+.comfort-float-sparkle {
+  position: absolute;
+  top: 27%;
+  right: 14%;
+  color: #fff0a8;
+  font-size: 1.6rem;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 28%));
+  animation: comfort-float 3s ease-in-out infinite;
+}
+
+.comfort-artwork-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: rgb(255 255 255 / 85%);
+  font-size: 3rem;
+}
+
+.comfort-artwork-empty span:nth-child(2) {
+  color: #f3a5bd;
+  font-size: 1.7rem;
+}
+
+.comfort-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  width: 2.7rem;
+  height: 2.7rem;
+  place-items: center;
+  border: 1px solid var(--comfort-control-border);
+  border-radius: 50%;
+  background: var(--comfort-control-bg);
+  color: var(--comfort-control-ink);
+  cursor: pointer;
+  box-shadow: 0 6px 17px rgb(69 47 108 / 16%);
+  transform: translateY(-50%);
+  transition: transform 180ms ease, background 180ms ease;
+}
+
+.comfort-arrow:hover {
+  background: var(--comfort-control-hover-bg);
+  transform: translateY(-50%) scale(1.09);
+}
+
+.comfort-arrow-left {
+  left: 0.45rem;
+}
+
+.comfort-arrow-right {
+  right: 0.45rem;
+}
+
+.comfort-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.42rem;
+  margin-top: 0.25rem;
+}
+
+.comfort-dots button {
+  width: 0.48rem;
+  height: 0.48rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--comfort-dot);
+  cursor: pointer;
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.comfort-dots button.is-active {
+  width: 1.15rem;
+  background: var(--comfort-dot-active);
+}
+
+.comfort-break-banner {
+  position: relative;
+  gap: 0.9rem;
+  min-height: 4.7rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--comfort-banner-border);
+  border-radius: 1.45rem;
+  background: var(--comfort-banner-bg);
+  box-shadow: 0 9px 23px -17px rgb(104 76 156 / 40%);
+  backdrop-filter: blur(12px);
+}
+
+.comfort-mascot {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--comfort-mascot-bg);
+  font-size: 1.75rem;
+}
+
+.comfort-break-copy {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.comfort-break-copy strong {
+  color: var(--comfort-ink);
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.comfort-break-copy > span {
+  overflow: hidden;
+  color: var(--comfort-muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comfort-surprise {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  padding: 0.7rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(120deg, var(--comfort-accent), var(--comfort-accent-strong));
+  color: var(--comfort-accent-contrast);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 900;
+  box-shadow: 0 6px 14px rgb(123 91 193 / 25%);
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.comfort-surprise:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.comfort-surprise:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.comfort-surprise.is-shuffling svg {
+  animation: comfort-shuffle 500ms ease;
+}
+
+.comfort-empty {
+  display: grid;
+  min-height: 14rem;
+  place-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  color: var(--comfort-muted);
+  text-align: center;
+}
+
+.comfort-empty > span:first-child {
+  font-size: 2.2rem;
+}
+
+.comfort-empty p {
+  color: var(--comfort-ink);
+  font-weight: 900;
+}
+
+.comfort-empty > span:last-child {
+  font-size: 0.8rem;
+}
+
+.comfort-loading {
+  min-height: 28rem;
+}
+
+.comfort-loading-title,
+.comfort-loading-link,
+.comfort-loading-card,
+.comfort-loading-banner {
+  background: var(--comfort-skeleton);
+  background-size: 220% 100%;
+  animation: comfort-shimmer 1.5s ease-in-out infinite;
+}
+
+.comfort-loading-title {
+  width: 13rem;
+  height: 1.6rem;
+  border-radius: 999px;
+}
+
+.comfort-loading-link {
+  width: 6rem;
+  height: 2rem;
+  border-radius: 999px;
+}
+
+.comfort-loading-cards {
+  display: flex;
+  height: 22rem;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  overflow: hidden;
+}
+
+.comfort-loading-card {
+  width: 12rem;
+  height: 16rem;
+  flex: none;
+  border-radius: 1.4rem;
+}
+
+.comfort-loading-featured {
+  width: 20rem;
+  height: 19rem;
+}
+
+.comfort-loading-banner {
+  height: 4rem;
+  border-radius: 1.4rem;
+}
+
+@keyframes comfort-heart-pop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.28); }
+}
+
+@keyframes comfort-float {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-9px) rotate(8deg); }
+}
+
+@keyframes comfort-twinkle {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes comfort-shuffle {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-28deg); }
+  70% { transform: rotate(24deg); }
+}
+
+@keyframes comfort-shimmer {
+  to { background-position: -220% 0; }
+}
+
+@keyframes comfort-rise-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .comfort-section {
+    padding: 1rem 0.7rem;
+    border-radius: 1.5rem;
+  }
+
+  .comfort-title-wrap {
+    gap: 0.5rem;
+  }
+
+  .comfort-title-sticker {
+    width: 2.3rem;
+    height: 2.3rem;
+    font-size: 1.35rem;
+  }
+
+  .comfort-subtitle {
+    font-size: 0.65rem;
+  }
+
+  .comfort-view-more {
+    gap: 0.15rem;
+    padding: 0.48rem 0.58rem;
+    font-size: 0.68rem;
+  }
+
+  .comfort-track {
+    min-height: 18.5rem;
+    gap: 0.7rem;
+    padding: 0.9rem max(0.7rem, calc((100% - 15rem) / 2));
+  }
+
+  .comfort-card {
+    width: 9.5rem;
+    height: 14.3rem;
+    border-radius: 1.1rem;
+  }
+
+  .comfort-card.is-featured {
+    width: min(74vw, 17rem);
+    height: 17rem;
+  }
+
+  .comfort-card-copy {
+    right: 0.7rem;
+    bottom: 0.72rem;
+    left: 0.7rem;
+  }
+
+  .comfort-card.is-featured .comfort-card-copy {
+    right: 0.8rem;
+    bottom: 0.85rem;
+    left: 0.8rem;
+  }
+
+  .comfort-card-copy h3 {
+    font-size: 0.82rem;
+  }
+
+  .comfort-card.is-featured .comfort-card-copy h3 {
+    font-size: 1.1rem;
+  }
+
+  .comfort-overview {
+    font-size: 0.61rem;
+  }
+
+  .comfort-pill {
+    padding: 0.23rem 0.35rem;
+    font-size: 0.56rem;
+  }
+
+  .comfort-arrow {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .comfort-arrow-left {
+    left: 0.12rem;
+  }
+
+  .comfort-arrow-right {
+    right: 0.12rem;
+  }
+
+  .comfort-break-banner {
+    gap: 0.55rem;
+    min-height: 4.2rem;
+    padding: 0.55rem;
+  }
+
+  .comfort-mascot {
+    width: 2.35rem;
+    height: 2.35rem;
+    font-size: 1.4rem;
+  }
+
+  .comfort-break-copy strong {
+    font-size: 0.76rem;
+  }
+
+  .comfort-break-copy > span {
+    font-size: 0.61rem;
+  }
+
+  .comfort-surprise {
+    gap: 0.25rem;
+    padding: 0.62rem 0.68rem;
+    font-size: 0.64rem;
+  }
+
+  .comfort-decoration-star {
+    top: 1.6rem;
+    right: 2.1rem;
+  }
+
+  .comfort-decoration-heart {
+    top: 3.4rem;
+    right: 1.15rem;
+  }
+
+  .comfort-loading-cards {
+    justify-content: flex-start;
+  }
+
+  .comfort-loading-last {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

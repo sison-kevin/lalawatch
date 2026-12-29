@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, SkipForward, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { TMDBTVSeason } from "@/lib/tmdb";
+import {
+  removeContinueWatchingEntry,
+  saveContinueWatchingEntry,
+  syncVidyMediaHistory,
+} from "@/lib/continue-watching";
 
-const VIDY_ORIGIN = "https://www.vidy.st";
+const VIDY_ORIGINS = new Set(["https://vidy.st", "https://www.vidy.st"]);
 
 type StreamingPlayerCommonProps = {
   title: string;
+  backdropUrl?: string | null;
   seasons?: TMDBTVSeason[];
   initialSeason?: number;
   initialEpisode?: number;
@@ -20,6 +26,7 @@ type StreamingPlayerCommonProps = {
   nextEpisode?: boolean;
   episodeSelector?: boolean;
   autoplayNextEpisode?: boolean;
+  onExit?: () => void;
 };
 
 type StreamingPlayerProps = StreamingPlayerCommonProps &
@@ -29,13 +36,11 @@ type StreamingPlayerProps = StreamingPlayerCommonProps &
         tmdbId: number;
         anilistId?: never;
         animeEpisodeCount?: never;
-        animeHasNextEpisode?: never;
       }
     | {
         mediaType: "anime";
         anilistId: number;
         animeEpisodeCount?: number;
-        animeHasNextEpisode: boolean;
         tmdbId?: never;
       }
   );
@@ -44,8 +49,8 @@ export default function StreamingPlayer({
   tmdbId,
   anilistId,
   animeEpisodeCount,
-  animeHasNextEpisode,
   title,
+  backdropUrl = null,
   mediaType,
   seasons = [],
   initialSeason,
@@ -58,6 +63,7 @@ export default function StreamingPlayer({
   nextEpisode = false,
   episodeSelector = false,
   autoplayNextEpisode = false,
+  onExit,
 }: StreamingPlayerProps) {
   const availableSeasons = seasons.filter(
     (season) => season.season_number > 0 && season.episode_count > 0,
@@ -85,12 +91,11 @@ export default function StreamingPlayer({
       : initialEpisode <= startingEpisodeCount)
       ? initialEpisode
       : 1;
-  const [seasonNumber, setSeasonNumber] = useState(
-    startingSeason,
-  );
-  const [episodeNumber, setEpisodeNumber] = useState(startingEpisode);
+  const [seasonNumber] = useState(startingSeason);
+  const [episodeNumber] = useState(startingEpisode);
   const [playbackProgress, setPlaybackProgress] = useState(progress ?? 0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const lastContinueWatchingCheckpoint = useRef(-1);
 
   const selectedSeason = availableSeasons.find(
     (season) => season.season_number === seasonNumber,
@@ -100,10 +105,6 @@ export default function StreamingPlayer({
     mediaType === "anime"
       ? animeEpisodeCount ?? 0
       : selectedSeason?.episode_count ?? 0;
-  const canAdvanceAnimeEpisode =
-    mediaType === "anime" &&
-    animeHasNextEpisode &&
-    (episodeCount === 0 || episodeNumber < episodeCount);
   const validId =
     Number.isSafeInteger(mediaId) && mediaId > 0
       ? encodeURIComponent(String(mediaId))
@@ -147,7 +148,7 @@ export default function StreamingPlayer({
   useEffect(() => {
     function handlePlayerMessage(event: MessageEvent<unknown>) {
       if (
-        event.origin !== VIDY_ORIGIN ||
+        !VIDY_ORIGINS.has(event.origin) ||
         event.source !== iframeRef.current?.contentWindow ||
         typeof event.data !== "string"
       ) {
@@ -166,7 +167,16 @@ export default function StreamingPlayer({
         type?: unknown;
         event?: unknown;
         currentTime?: unknown;
+        duration?: unknown;
+        data?: unknown;
       };
+      if (message.type === "MEDIA_DATA") {
+        if (typeof message.data === "string") {
+          syncVidyMediaHistory(message.data);
+        }
+        return;
+      }
+
       if (
         (message.type !== undefined && message.type !== "PLAYER_EVENT") ||
         !["timeupdate", "play", "pause", "ended"].includes(
@@ -177,15 +187,64 @@ export default function StreamingPlayer({
       }
 
       if (message.event === "ended") {
-        try {
-          window.localStorage.removeItem(progressKey);
-        } catch (error) {
-          console.error("Could not clear saved playback progress:", error);
-        }
+        removeContinueWatchingEntry({
+          mediaType,
+          mediaId,
+          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
+          ...(mediaType === "anime" ? { episodeNumber } : {}),
+        });
         return;
       }
 
       const currentTime = message.currentTime;
+      const duration =
+        typeof message.duration === "number" &&
+        Number.isFinite(message.duration) &&
+        message.duration > 0
+          ? message.duration
+          : undefined;
+      if (message.event === "play") {
+        let resumeTime =
+          typeof currentTime === "number" &&
+          Number.isFinite(currentTime) &&
+          currentTime >= 0
+            ? currentTime
+            : 0;
+        if (resumeTime === 0) {
+          try {
+            const savedProgress = Number(
+              window.localStorage.getItem(progressKey),
+            );
+            resumeTime =
+              Number.isFinite(savedProgress) && savedProgress > 0
+                ? savedProgress
+                : 1;
+          } catch (error) {
+            console.error("Could not read saved playback progress:", error);
+            resumeTime = 1;
+          }
+        }
+
+        try {
+          window.localStorage.setItem(progressKey, String(resumeTime));
+        } catch (error) {
+          console.error("Could not save playback progress:", error);
+        }
+        saveContinueWatchingEntry({
+          mediaType,
+          mediaId,
+          title,
+          backdropUrl,
+          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
+          ...(mediaType === "anime" ? { episodeNumber } : {}),
+          currentTime: resumeTime,
+          duration,
+          updatedAt: Date.now(),
+        });
+        lastContinueWatchingCheckpoint.current = Math.floor(resumeTime / 10);
+        return;
+      }
+
       if (
         typeof currentTime !== "number" ||
         !Number.isFinite(currentTime) ||
@@ -199,23 +258,47 @@ export default function StreamingPlayer({
       } catch (error) {
         console.error("Could not save playback progress:", error);
       }
+
+      const checkpoint = Math.floor(currentTime / 10);
+      if (currentTime >= 1 && checkpoint > lastContinueWatchingCheckpoint.current) {
+        lastContinueWatchingCheckpoint.current = checkpoint;
+        saveContinueWatchingEntry({
+          mediaType,
+          mediaId,
+          title,
+          backdropUrl,
+          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
+          ...(mediaType === "anime" ? { episodeNumber } : {}),
+          currentTime,
+          duration,
+          updatedAt: Date.now(),
+        });
+      }
     }
 
     window.addEventListener("message", handlePlayerMessage);
     return () => window.removeEventListener("message", handlePlayerMessage);
-  }, [progressKey]);
+  }, [
+    backdropUrl,
+    episodeNumber,
+    mediaId,
+    mediaType,
+    progressKey,
+    seasonNumber,
+    title,
+  ]);
 
   let embedUrl: string | null = null;
   if (validId && mediaType === "movie") {
-    embedUrl = `${VIDY_ORIGIN}/movie/${validId}`;
+    embedUrl = `https://vidy.st/movie/${validId}`;
   } else if (
     validId &&
     mediaType === "tv" &&
     (!selectedSeason || episodeNumber <= episodeCount)
   ) {
-    embedUrl = `${VIDY_ORIGIN}/tv/${validId}/${seasonNumber}/${episodeNumber}`;
+    embedUrl = `https://vidy.st/tv/${validId}/${seasonNumber}/${episodeNumber}`;
   } else if (validId && mediaType === "anime") {
-    embedUrl = `${VIDY_ORIGIN}/anime/${validId}/${episodeNumber}`;
+    embedUrl = `https://vidy.st/anime/${validId}/${episodeNumber}`;
   }
 
   if (embedUrl) {
@@ -225,7 +308,7 @@ export default function StreamingPlayer({
         ? color.replace(/^#/, "").toUpperCase()
         : "DC2626";
     params.set("color", safeColor);
-    if (progressReady && playbackProgress > 0) {
+    if (progressReady) {
       params.set("progress", String(Math.floor(playbackProgress)));
     }
     if (autoplay) params.set("autoplay", "true");
@@ -237,109 +320,14 @@ export default function StreamingPlayer({
     embedUrl = `${embedUrl}?${query}`;
   }
 
-  const seasonEpisodeControls =
-    mediaType === "tv" && availableSeasons.length > 0 ? (
-      <div className="flex flex-wrap gap-2 sm:gap-3">
-        <label className="sr-only" htmlFor="player-season">
-          Season
-        </label>
-        <select
-          id="player-season"
-          value={seasonNumber}
-          onChange={(event) => {
-            setSeasonNumber(Number(event.target.value));
-            setEpisodeNumber(1);
-          }}
-          className="max-w-[42vw] rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white outline-none focus:border-red-400 sm:max-w-none sm:px-4 sm:py-3"
-        >
-          {availableSeasons.map((season) => (
-            <option key={season.season_number} value={season.season_number}>
-              {season.name || `Season ${season.season_number}`}
-            </option>
-          ))}
-        </select>
-
-        <label className="sr-only" htmlFor="player-episode">
-          Episode
-        </label>
-        <select
-          id="player-episode"
-          value={episodeNumber}
-          onChange={(event) => setEpisodeNumber(Number(event.target.value))}
-          className="max-w-[42vw] rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white outline-none focus:border-red-400 sm:max-w-none sm:px-4 sm:py-3"
-        >
-          {Array.from({ length: episodeCount }, (_, index) => index + 1).map(
-            (episode) => (
-              <option key={episode} value={episode}>
-                Episode {episode}
-              </option>
-            ),
-          )}
-        </select>
-      </div>
-    ) : null;
-  const animeEpisodeControls =
-    mediaType === "anime" ? (
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <label
-          htmlFor="player-episode"
-          className="text-sm font-medium text-zinc-300"
-        >
-          Episode
-        </label>
-        {episodeCount > 0 ? (
-          <select
-            id="player-episode"
-            value={episodeNumber}
-            onChange={(event) => setEpisodeNumber(Number(event.target.value))}
-            className="max-w-[42vw] rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white outline-none focus:border-red-400 sm:max-w-none sm:px-4 sm:py-3"
-          >
-            {Array.from({ length: episodeCount }, (_, index) => index + 1).map(
-              (episode) => (
-                <option key={episode} value={episode}>
-                  Episode {episode}
-                </option>
-              ),
-            )}
-          </select>
-        ) : (
-          <input
-            id="player-episode"
-            type="number"
-            min={1}
-            step={1}
-            value={episodeNumber}
-            onChange={(event) => {
-              const nextEpisode = Number(event.target.value);
-              if (Number.isSafeInteger(nextEpisode) && nextEpisode > 0) {
-                setEpisodeNumber(nextEpisode);
-              }
-            }}
-            className="w-24 rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white outline-none focus:border-red-400 sm:px-4 sm:py-3"
-          />
-        )}
-        {animeHasNextEpisode && (
-          <>
-            <button
-              type="button"
-              onClick={() => setEpisodeNumber((current) => current + 1)}
-              disabled={!canAdvanceAnimeEpisode}
-              aria-label={`Play episode ${episodeNumber + 1}`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm"
-            >
-              <SkipForward size={15} />
-              Next episode
-              <ChevronRight size={15} />
-            </button>
-            <span className="rounded-full border border-white/15 bg-black/30 px-3 py-2 text-xs font-semibold text-zinc-200">
-              Auto-next {autoplayNextEpisode ? "on" : "off"}
-            </span>
-          </>
-        )}
-      </div>
-    ) : null;
-  const episodeControls =
-    mediaType === "anime" ? animeEpisodeControls : seasonEpisodeControls;
+  const handleExit = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch((error: unknown) => {
+        console.error("Could not exit browser fullscreen:", error);
+      });
+    }
+    onExit?.();
+  };
 
   return (
     <section
@@ -353,27 +341,32 @@ export default function StreamingPlayer({
       {fullscreen ? (
         <div className="absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-b from-black/90 to-transparent px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href={
-                detailsHref ??
-                (mediaType === "anime"
-                  ? `/anime/${anilistId}`
-                  : mediaType === "movie"
-                    ? `/movies/${tmdbId}`
-                    : `/tv-shows/${tmdbId}`)
-              }
-              onClick={() => {
-                if (document.fullscreenElement) {
-                  void document.exitFullscreen().catch((error: unknown) => {
-                    console.error("Could not exit browser fullscreen:", error);
-                  });
+            {onExit ? (
+              <button
+                type="button"
+                onClick={handleExit}
+                aria-label="Exit full-screen player"
+                className="shrink-0 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20"
+              >
+                <X size={20} />
+              </button>
+            ) : (
+              <Link
+                href={
+                  detailsHref ??
+                  (mediaType === "anime"
+                    ? `/anime/${anilistId}`
+                    : mediaType === "movie"
+                      ? `/movies/${tmdbId}`
+                      : `/tv-shows/${tmdbId}`)
                 }
-              }}
-              aria-label="Exit full-screen player"
-              className="shrink-0 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20"
-            >
-              <X size={20} />
-            </Link>
+                onClick={handleExit}
+                aria-label="Exit full-screen player"
+                className="shrink-0 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20"
+              >
+                <X size={20} />
+              </Link>
+            )}
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
                 Now playing
@@ -388,17 +381,13 @@ export default function StreamingPlayer({
               </h1>
             </div>
           </div>
-          {episodeControls}
         </div>
       ) : (
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-red-300">
-              Now playing
-            </p>
-            <h2 className="mt-2 text-2xl font-bold text-white">{title}</h2>
-          </div>
-          {episodeControls}
+        <div className="mb-5">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-red-300">
+            Now playing
+          </p>
+          <h2 className="mt-2 text-2xl font-bold text-white">{title}</h2>
         </div>
       )}
 

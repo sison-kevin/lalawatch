@@ -69,6 +69,10 @@ export function toAnimeHeroItem(
     backdropUrl: anime.bannerImage || getAnimeImage(anime),
     detailsHref: `/anime/${anime.id}`,
     playHref: getAnimeWatchHref(anime),
+    trailerKey:
+      anime.trailer?.site?.toLowerCase() === "youtube"
+        ? anime.trailer.id?.trim() || null
+        : null,
     media: {
       id: anime.id,
       title: mediaType === "movie" ? title : undefined,

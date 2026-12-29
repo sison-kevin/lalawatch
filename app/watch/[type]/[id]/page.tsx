@@ -119,7 +119,6 @@ export default async function WatchPage({ params, searchParams }: Props) {
           mediaType: "anime" as const,
           anilistId: mediaId,
           animeEpisodeCount,
-          animeHasNextEpisode: animeFormat !== "MOVIE",
         }
       : type === "movie"
         ? {
@@ -135,6 +134,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
     <StreamingPlayer
       {...playerMediaProps}
       title={title}
+      backdropUrl={backdropUrl}
       seasons={seasons}
       initialSeason={initialSeason}
       initialEpisode={initialEpisode}

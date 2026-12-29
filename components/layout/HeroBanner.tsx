@@ -2,8 +2,23 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Clock3, Play, Star, Tv } from "lucide-react";
-import { useState } from "react";
+import {
+  CalendarDays,
+  Clock3,
+  Play,
+  Star,
+  Tv,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import YouTube, {
+  type YouTubePlayer,
+  type YouTubeProps,
+} from "react-youtube";
+import StreamingPlayer from "@/components/player/StreamingPlayer";
+
+const TRAILER_MUTE_PREFERENCE_KEY = "lalawatch:hero-trailer-muted";
 
 export type HeroItem = {
   mediaType: "movie" | "tv";
@@ -11,6 +26,7 @@ export type HeroItem = {
   backdropUrl?: string | null;
   detailsHref?: string;
   playHref?: string | null;
+  trailerKey?: string | null;
   media: {
     id: number;
     title?: string;
@@ -37,7 +53,166 @@ export default function HeroBanner({
   detailPage = false,
 }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const [playerProgress, setPlayerProgress] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [mutePreferenceLoaded, setMutePreferenceLoaded] = useState(false);
+  const [continueReadyFor, setContinueReadyFor] = useState<string | null>(null);
+  const trailerPlayerRef = useRef<YouTubePlayer | null>(null);
+  const [trailerPreview, setTrailerPreview] = useState<{
+    itemKey: string;
+    key: string;
+  } | null>(null);
+  const [trailerLoadedFor, setTrailerLoadedFor] = useState<string | null>(null);
   const activeItem = items[activeIndex] ?? items[0];
+  const activeItemKey = activeItem
+    ? `${activeItem.mediaType}:${activeItem.media.id}`
+    : null;
+  const trailerSessionRef = useRef(0);
+  const trailerKey = isHovered
+    ? activeItem?.trailerKey !== undefined
+      ? activeItem.trailerKey
+      : trailerPreview?.itemKey === activeItemKey
+        ? trailerPreview.key
+        : null
+    : null;
+  const trailerLoaded = trailerLoadedFor === activeItemKey;
+  const continueReady = continueReadyFor === activeItemKey;
+  const trailerOptions = useMemo<YouTubeProps["opts"]>(
+    () => ({
+      width: "100%",
+      height: "100%",
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0,
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    let savedPreference: string | null = null;
+
+    try {
+      savedPreference = window.localStorage.getItem(
+        TRAILER_MUTE_PREFERENCE_KEY,
+      );
+    } catch (error) {
+      console.error("Could not read trailer mute preference:", error);
+    }
+
+    queueMicrotask(() => {
+      if (!active) return;
+      if (savedPreference === "true" || savedPreference === "false") {
+        setTrailerMuted(savedPreference === "true");
+      }
+      setMutePreferenceLoaded(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mutePreferenceLoaded) return;
+
+    try {
+      window.localStorage.setItem(
+        TRAILER_MUTE_PREFERENCE_KEY,
+        String(trailerMuted),
+      );
+    } catch (error) {
+      console.error("Could not save trailer mute preference:", error);
+    }
+  }, [mutePreferenceLoaded, trailerMuted]);
+
+  useEffect(() => {
+    const player = trailerPlayerRef.current;
+    if (!trailerKey || !trailerLoaded || !player) return;
+
+    try {
+      const iframe = player.getIframe();
+      if (!iframe?.isConnected) return;
+
+      if (trailerMuted) {
+        player.mute();
+      } else {
+        player.unMute();
+      }
+    } catch (error) {
+      console.error("Could not update hero trailer mute state:", error);
+    }
+  }, [trailerKey, trailerLoaded, trailerMuted]);
+
+  useEffect(() => {
+    if (detailPage || isHovered || items.length <= 1) return;
+
+    const interval = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % items.length);
+    }, 8000);
+
+    return () => window.clearInterval(interval);
+  }, [detailPage, isHovered, items.length]);
+
+  useEffect(() => {
+    if (
+      !isHovered ||
+      !activeItem ||
+      activeItem.trailerKey !== undefined
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+
+    const continueTimer = window.setTimeout(() => {
+      setContinueReadyFor(
+        `${activeItem.mediaType}:${activeItem.media.id}`,
+      );
+    }, 15_000);
+
+    async function loadTrailer() {
+      try {
+        const response = await fetch(
+          `/api/search/video/${activeItem.mediaType}/${activeItem.media.id}`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          throw new Error(`Trailer request failed: ${response.status}`);
+        }
+
+        const data: { trailer?: unknown } = await response.json();
+        if (active && typeof data.trailer === "string") {
+          setTrailerPreview({
+            itemKey: `${activeItem.mediaType}:${activeItem.media.id}`,
+            key: data.trailer,
+          });
+        }
+      } catch (error) {
+        if (active && !controller.signal.aborted) {
+          console.error("Could not load hero trailer:", error);
+        }
+      }
+    }
+
+    void loadTrailer();
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(continueTimer);
+    };
+  }, [activeItem, isHovered]);
 
   if (!activeItem) {
     return (
@@ -68,52 +243,124 @@ export default function HeroBanner({
     (media.backdrop_path
       ? `https://image.tmdb.org/t/p/original${media.backdrop_path}`
       : null);
+  const startPlayback = () => {
+    let savedProgress = 0;
+    try {
+      const progressKey =
+        `lalawatch:progress:${mediaType}:${media.id}:` +
+        "1:1";
+      const progress = Number(window.localStorage.getItem(progressKey));
+      savedProgress =
+        Number.isFinite(progress) && progress > 0 ? progress : 0;
+    } catch (error) {
+      console.error("Could not read saved playback progress:", error);
+    }
+
+    setPlayerProgress(savedProgress);
+    setPlayerOpen(true);
+  };
+  const trailerSession = trailerSessionRef.current;
+  const handleTrailerReady: YouTubeProps["onReady"] = ({ target }) => {
+    try {
+      const iframe = target.getIframe();
+      if (
+        !iframe?.isConnected ||
+        trailerSessionRef.current !== trailerSession
+      ) {
+        return;
+      }
+
+      trailerPlayerRef.current = target;
+      if (trailerMuted) {
+        target.mute();
+      } else {
+        target.unMute();
+      }
+      target.playVideo();
+      setTrailerLoadedFor(`${mediaType}:${media.id}`);
+    } catch (error) {
+      console.error("Could not start hero trailer:", error);
+    }
+  };
+  const handleTrailerEnd: YouTubeProps["onEnd"] = ({ target }) => {
+    try {
+      const iframe = target.getIframe();
+      if (
+        !iframe?.isConnected ||
+        trailerSessionRef.current !== trailerSession
+      ) {
+        return;
+      }
+
+      target.seekTo(0, true);
+      target.playVideo();
+    } catch (error) {
+      console.error("Could not loop hero trailer:", error);
+    }
+  };
 
   return (
     <>
-      <section className="relative isolate min-h-[calc(100svh-4rem)] overflow-hidden bg-zinc-950 text-white">
+      <section
+        className="relative isolate min-h-[calc(100svh-4rem)] overflow-hidden bg-zinc-950 text-white"
+        onMouseEnter={() => {
+          trailerSessionRef.current += 1;
+          setIsHovered(true);
+          trailerPlayerRef.current = null;
+          setContinueReadyFor(null);
+          setTrailerPreview(null);
+          setTrailerLoadedFor(null);
+        }}
+        onMouseLeave={() => {
+          trailerSessionRef.current += 1;
+          setIsHovered(false);
+          trailerPlayerRef.current = null;
+          setContinueReadyFor(null);
+          setTrailerPreview(null);
+          setTrailerLoadedFor(null);
+        }}
+      >
         {backdropUrl ? (
-          <Image
-            src={backdropUrl}
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
+          <div
+            key={backdropUrl}
+            className={`absolute inset-0 animate-hero-image transition-opacity duration-500 ${
+              trailerLoaded ? "opacity-0" : "opacity-100"
+            }`}
+          >
+            <Image
+              src={backdropUrl}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          </div>
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 via-zinc-950 to-black" />
+        )}
+
+        {trailerKey && (
+          <YouTube
+            key={`${activeItem.mediaType}-${activeItem.media.id}-${trailerKey}-video-only`}
+            videoId={trailerKey}
+            title={`${title} trailer preview`}
+            className="hero-trailer-frame pointer-events-none"
+            iframeClassName="absolute inset-0 h-full w-full"
+            opts={trailerOptions}
+            onReady={handleTrailerReady}
+            onEnd={handleTrailerEnd}
+          />
         )}
 
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-black/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-black/35" />
 
         <div className="relative mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[1600px] items-end px-5 pb-16 pt-28 sm:px-8 md:px-12 md:pb-24">
-          <div className="max-w-3xl">
-            {items.length > 1 && (
-              <div
-                className="mb-7 inline-flex gap-1 rounded-full border border-white/15 bg-black/35 p-1 backdrop-blur-md"
-                aria-label="Choose featured content"
-              >
-                {items.map((item, index) => (
-                  <button
-                    key={`${item.tabLabel ?? item.mediaType}-${item.media.id}`}
-                    type="button"
-                    onClick={() => setActiveIndex(index)}
-                    aria-pressed={activeIndex === index}
-                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                      activeIndex === index
-                        ? "bg-white text-zinc-950"
-                        : "text-white/75 hover:text-white"
-                    }`}
-                  >
-                    {item.tabLabel ??
-                      (item.mediaType === "movie" ? "Movies" : "TV Shows")}
-                  </button>
-                ))}
-              </div>
-            )}
-
+          <div
+            key={`${mediaType}-${media.id}`}
+            className="max-w-4xl animate-hero-content"
+          >
             <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-primary sm:text-sm">
               <span className="h-px w-8 bg-primary" />
               {activeItem.tabLabel
@@ -121,7 +368,7 @@ export default function HeroBanner({
                 : `Featured ${mediaType === "movie" ? "Movie" : "Series"}`}
             </div>
 
-            <h1 className="max-w-3xl text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
+            <h1 className="max-w-4xl font-cinematic text-4xl font-bold leading-[1.05] tracking-normal sm:text-5xl md:text-6xl">
               {title}
             </h1>
 
@@ -168,13 +415,28 @@ export default function HeroBanner({
 
             <div className="mt-8 flex flex-wrap gap-3">
               {playHref && (
-                <Link
-                  href={playHref}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground shadow-lg shadow-black/15 transition duration-200 hover:-translate-y-0.5 hover:opacity-90"
-                >
-                  <Play size={18} fill="currentColor" />
-                  Play now
-                </Link>
+                activeItem.playHref === undefined ? (
+                  <button
+                    type="button"
+                    onClick={startPlayback}
+                    className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground shadow-lg shadow-black/15 transition duration-200 hover:-translate-y-0.5 hover:opacity-90 ${
+                      continueReady ? "animate-hero-watch-cta" : ""
+                    }`}
+                  >
+                    <Play size={18} fill="currentColor" />
+                    {continueReady ? "Continue watching" : "Play now"}
+                  </button>
+                ) : (
+                  <Link
+                    href={playHref}
+                    className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground shadow-lg shadow-black/15 transition duration-200 hover:-translate-y-0.5 hover:opacity-90 ${
+                      continueReady ? "animate-hero-watch-cta" : ""
+                    }`}
+                  >
+                    <Play size={18} fill="currentColor" />
+                    {continueReady ? "Continue watching" : "Play now"}
+                  </Link>
+                )
               )}
 
               <Link
@@ -186,7 +448,35 @@ export default function HeroBanner({
             </div>
           </div>
         </div>
+
+        {trailerKey && (
+          <button
+            type="button"
+            onClick={() => setTrailerMuted((current) => !current)}
+            aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            className="absolute bottom-6 right-6 z-20 grid size-11 place-items-center rounded-full border border-white/25 bg-black/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-black/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {trailerMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </button>
+        )}
+
       </section>
+
+      {playerOpen && (
+        <StreamingPlayer
+          mediaType={mediaType}
+          tmdbId={media.id}
+          title={title}
+          backdropUrl={backdropUrl}
+          fullscreen
+          detailsHref={detailsHref}
+          progress={playerProgress}
+          autoplay
+          nextEpisode={mediaType === "tv"}
+          autoplayNextEpisode={mediaType === "tv"}
+          onExit={() => setPlayerOpen(false)}
+        />
+      )}
     </>
   );
 }

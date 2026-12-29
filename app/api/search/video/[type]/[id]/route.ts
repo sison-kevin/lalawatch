@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 
 const BASE_URL = "https://api.themoviedb.org/3";
 
+type TMDBVideo = {
+  site?: string;
+  type?: string;
+  official?: boolean;
+  key?: string;
+};
+
 export async function GET(
   request: Request,
   context: {
@@ -64,34 +71,33 @@ export async function GET(
       );
     }
 
-    const data = await response.json();
-
-    const videos = data.results || [];
+    const data: { results?: TMDBVideo[] } = await response.json();
+    const videos = data.results ?? [];
 
     const trailer =
       videos.find(
-        (video: any) =>
+        (video) =>
           video.site === "YouTube" &&
           video.type === "Trailer" &&
           video.official === true
       ) ||
       videos.find(
-        (video: any) =>
+        (video) =>
           video.site === "YouTube" &&
           video.type === "Trailer"
       ) ||
       videos.find(
-        (video: any) =>
+        (video) =>
           video.site === "YouTube" &&
           video.type === "Teaser"
       ) ||
       videos.find(
-        (video: any) =>
+        (video) =>
           video.site === "YouTube" &&
           video.type === "Clip"
       ) ||
       videos.find(
-        (video: any) =>
+        (video) =>
           video.site === "YouTube" &&
           video.type === "Featurette"
       );

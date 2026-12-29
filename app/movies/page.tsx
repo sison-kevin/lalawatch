@@ -5,16 +5,12 @@ import { getPopular, getTrending } from "@/lib/tmdb";
 export default async function MoviesPage() {
   const [trending, popular] = await Promise.all([getTrending(), getPopular()]);
 
-  const featuredMovie = trending.results?.[0] ?? null;
-
-  const featuredItems: HeroItem[] = featuredMovie
-    ? [
-        {
-          media: featuredMovie,
-          mediaType: "movie",
-        },
-      ]
-    : [];
+  const featuredItems: HeroItem[] = (trending.results ?? [])
+    .slice(0, 5)
+    .map((movie) => ({
+      media: movie,
+      mediaType: "movie",
+    }));
 
   return (
     <main className="min-h-screen bg-background">

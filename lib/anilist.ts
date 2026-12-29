@@ -24,6 +24,10 @@ export type AniListAnime = AniListAnimeSummary & {
   bannerImage: string | null;
   duration: number | null;
   genres: string[];
+  trailer: {
+    id: string | null;
+    site: string | null;
+  } | null;
 };
 
 export type AniListCharacterCredit = {
@@ -93,6 +97,7 @@ const animeFields = `
   seasonYear
   format
   genres
+  trailer { id site }
 `;
 
 const animeDetailsFields = `

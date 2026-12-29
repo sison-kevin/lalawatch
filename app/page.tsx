@@ -1,26 +1,25 @@
-import { toAnimeHeroItem } from "@/components/anime/anime-utils";
+import { Suspense } from "react";
 import HeroBanner, { type HeroItem } from "@/components/layout/HeroBanner";
+import ComfortShowSection, {
+  ComfortShowSkeleton,
+} from "@/components/movie/ComfortShowSection";
+import ContinueWatching from "@/components/movie/ContinueWatching";
 import MovieRow from "@/components/movie/MovieRow";
-import { getPopularAnime } from "@/lib/anilist";
-import { comfortShowIds } from "@/lib/comfort-shows";
 
 import {
   getTrending,
   getPopular,
   getTopRated,
   getGenres,
-  getTVShowsByIds,
   getTrendingTV,
   getPopularTV,
   getTopRatedTV,
 } from "@/lib/tmdb";
 
 export default async function HomePage() {
-
   const [
     trending,
     trendingTV,
-    anime,
     popular,
     popularTV,
     topRated,
@@ -29,11 +28,9 @@ export default async function HomePage() {
     comedy,
     drama,
     animation,
-    comfortShows,
   ] = await Promise.all([
     getTrending(),
     getTrendingTV(),
-    getPopularAnime(1),
     getPopular(),
     getPopularTV(),
     getTopRated(),
@@ -42,32 +39,14 @@ export default async function HomePage() {
     getGenres(35),
     getGenres(18),
     getGenres(16),
-    getTVShowsByIds(comfortShowIds),
   ]);
 
-  const featuredMovie = trending.results?.[0] ?? null;
-  const featuredTV = trendingTV.results?.[0] ?? null;
-  const featuredAnime = anime[0] ?? null;
-
-  const featuredItems: HeroItem[] = [];
-
-  if (featuredMovie) {
-    featuredItems.push({
-      media: featuredMovie,
+  const featuredItems: HeroItem[] = (trending.results ?? [])
+    .slice(0, 5)
+    .map((movie) => ({
+      media: movie,
       mediaType: "movie",
-    });
-  }
-
-  if (featuredTV) {
-    featuredItems.push({
-      media: featuredTV,
-      mediaType: "tv",
-    });
-  }
-
-  if (featuredAnime) {
-    featuredItems.push(toAnimeHeroItem(featuredAnime, "Anime"));
-  }
+    }));
 
   return (
     <main className="min-h-screen bg-background">
@@ -76,12 +55,11 @@ export default async function HomePage() {
 
       <div className="mx-auto max-w-[1600px] space-y-3 px-4 py-10 sm:px-8 lg:px-10 lg:py-14">
 
-        <MovieRow
-          title="My Comfort Show"
-          movies={comfortShows}
-          type="tv"
-          viewMoreHref="/my-comfort-show"
-        />
+        <ContinueWatching />
+
+        <Suspense fallback={<ComfortShowSkeleton />}>
+          <ComfortShowSection />
+        </Suspense>
 
         <MovieRow
           title="Trending Today"
