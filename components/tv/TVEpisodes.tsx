@@ -4,17 +4,25 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowDownWideNarrow,
+  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
+  Clock3,
   Grid2X2,
   List,
+  Play,
   Search,
   Star,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PlayerSelector from "@/components/player/PlayerSelector";
+import {
+  CONTINUE_WATCHING_EVENT,
+  getContinueWatchingProgress,
+} from "@/lib/continue-watching";
 import type { StreamingPlayerId } from "@/lib/streaming-players";
 import type { TMDBTVEpisode, TMDBTVSeason } from "@/lib/tmdb";
 
@@ -27,6 +35,47 @@ type TVEpisodesProps = {
 
 type ViewMode = "carousel" | "list";
 type SortOrder = "ascending" | "descending";
+
+function EpisodeProgressBar({
+  label,
+  percent,
+  trackClassName,
+}: {
+  label: string;
+  percent: number;
+  trackClassName: string;
+}) {
+  const clampedPercent = Math.min(100, Math.max(0, percent));
+
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clampedPercent)}
+      className={`absolute inset-x-0 bottom-0 z-10 h-1.5 ${trackClassName}`}
+    >
+      <div
+        className="h-full bg-primary transition-[width] duration-300"
+        style={{ width: `${clampedPercent}%` }}
+      />
+    </div>
+  );
+}
+
+function formatEpisodeDate(airDate: string | null) {
+  if (!airDate) return null;
+
+  const date = new Date(`${airDate}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return airDate;
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 export default function TVEpisodes({
   showId,
@@ -51,6 +100,9 @@ export default function TVEpisodes({
   );
   const [seasonMenuOpen, setSeasonMenuOpen] = useState(false);
   const [episodes, setEpisodes] = useState(initialEpisodes);
+  const [episodeProgress, setEpisodeProgress] = useState<
+    Record<number, number>
+  >({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialError);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -112,6 +164,43 @@ export default function TVEpisodes({
           : b.episode_number - a.episode_number,
       );
   }, [episodes, searchTerm, sortOrder]);
+
+  useEffect(() => {
+    function updateEpisodeProgress() {
+      const progressByEpisode: Record<number, number> = {};
+
+      for (const episode of episodes) {
+        const progress = getContinueWatchingProgress({
+          mediaType: "tv",
+          mediaId: showId,
+          seasonNumber: selectedSeason,
+          episodeNumber: episode.episode_number,
+        });
+        if (!progress) continue;
+
+        const duration = progress.duration ?? (episode.runtime || 0) * 60;
+        if (duration <= 0) continue;
+
+        progressByEpisode[episode.episode_number] = Math.min(
+          100,
+          (progress.currentTime / duration) * 100,
+        );
+      }
+
+      setEpisodeProgress(progressByEpisode);
+    }
+
+    updateEpisodeProgress();
+    window.addEventListener(CONTINUE_WATCHING_EVENT, updateEpisodeProgress);
+    window.addEventListener("storage", updateEpisodeProgress);
+    return () => {
+      window.removeEventListener(
+        CONTINUE_WATCHING_EVENT,
+        updateEpisodeProgress,
+      );
+      window.removeEventListener("storage", updateEpisodeProgress);
+    };
+  }, [episodes, selectedSeason, showId]);
 
   useEffect(() => {
     if (!seasonMenuOpen) return;
@@ -296,7 +385,10 @@ export default function TVEpisodes({
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-950/50 p-4 text-red-200">
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-destructive"
+        >
           {error}
         </p>
       )}
@@ -315,7 +407,7 @@ export default function TVEpisodes({
               type="button"
               onClick={() => scrollCarousel(-1)}
               aria-label="Show previous episodes"
-              className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/15 bg-black/75 p-3 text-white shadow-lg transition hover:scale-105 hover:bg-black focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              className="theme-surface absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border bg-card/90 p-3 text-foreground shadow-lg transition hover:scale-105 hover:bg-accent focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
             >
               <ChevronLeft size={22} />
             </button>
@@ -328,7 +420,7 @@ export default function TVEpisodes({
                 <Link
                   key={episode.id}
                   href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true&player=${player}`}
-                  className="group/episode relative block aspect-[16/9] min-w-[88%] snap-start overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 text-left transition duration-300 hover:scale-[1.01] hover:border-white/25 sm:min-w-[calc(50%-0.5rem)] xl:min-w-[calc(33.333%-0.75rem)]"
+                  className="group/episode relative block aspect-[16/9] min-w-[88%] snap-start overflow-hidden rounded-2xl border border-border bg-card text-left transition duration-300 hover:scale-[1.01] hover:border-primary/50 sm:min-w-[calc(50%-0.5rem)] xl:min-w-[calc(33.333%-0.75rem)]"
                 >
                   {episode.still_path ? (
                     <Image
@@ -339,7 +431,7 @@ export default function TVEpisodes({
                       className="object-cover transition duration-500 group-hover/episode:scale-105"
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black" />
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-secondary to-background" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
@@ -354,16 +446,21 @@ export default function TVEpisodes({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-sm font-medium text-zinc-300">
+                    <p className="mt-1 text-sm font-medium text-white/80">
                       Episode {episode.episode_number}
                       {episode.runtime ? ` · ${episode.runtime}m` : ""}
                     </p>
                     {episode.overview && (
-                      <p className="mt-2 line-clamp-2 text-sm leading-5 text-zinc-300">
+                      <p className="mt-2 line-clamp-2 text-sm leading-5 text-white/80">
                         {episode.overview}
                       </p>
                     )}
                   </div>
+                  <EpisodeProgressBar
+                    label={`Season ${selectedSeason}, episode ${episode.episode_number} playback progress`}
+                    percent={episodeProgress[episode.episode_number] ?? 0}
+                    trackClassName="bg-black/60"
+                  />
                 </Link>
               ))}
             </div>
@@ -371,53 +468,90 @@ export default function TVEpisodes({
               type="button"
               onClick={() => scrollCarousel(1)}
               aria-label="Show next episodes"
-              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/15 bg-black/75 p-3 text-white shadow-lg transition hover:scale-105 hover:bg-black focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              className="theme-surface absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border bg-card/90 p-3 text-foreground shadow-lg transition hover:scale-105 hover:bg-accent focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
             >
               <ChevronRight size={22} />
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {filteredEpisodes.map((episode) => (
+          <div className="grid grid-cols-1 gap-3">
+            {filteredEpisodes.map((episode, index) => (
               <Link
                 key={episode.id}
                 href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true&player=${player}`}
-                className="group/episode relative block aspect-[16/6] max-h-[360px] min-h-[220px] w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 text-left transition hover:border-white/25"
+                aria-label={`Watch season ${selectedSeason}, episode ${episode.episode_number}: ${episode.name || `Episode ${episode.episode_number}`}`}
+                className="theme-surface group/episode episode-row-enter relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card/80 text-left shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row"
+                style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
               >
-                {episode.still_path ? (
-                  <Image
-                    src={`https://image.tmdb.org/t/p/w780${episode.still_path}`}
-                    alt=""
-                    fill
-                    sizes="100vw"
-                    className="object-cover transition duration-500 group-hover/episode:scale-105"
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-zinc-700 via-zinc-900 to-black" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-4">
-                    <h3 className="truncate text-lg font-bold text-white sm:text-xl">
+                <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-secondary sm:aspect-auto sm:w-56 md:w-64">
+                  {episode.still_path ? (
+                    <Image
+                      src={`https://image.tmdb.org/t/p/w780${episode.still_path}`}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 100vw, 256px"
+                      className="object-cover transition duration-500 group-hover/episode:scale-105"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-primary/20 via-secondary to-background text-primary">
+                      <Clapperboard size={30} strokeWidth={1.6} />
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center bg-foreground/0 transition duration-300 group-hover/episode:bg-foreground/10">
+                    <span className="grid size-12 scale-90 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition duration-300 group-hover/episode:scale-100 group-hover/episode:opacity-100">
+                      <Play size={18} fill="currentColor" />
+                    </span>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4 lg:px-6">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-muted-foreground">
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 font-bold uppercase tracking-wide text-primary">
+                        Episode {episode.episode_number}
+                      </span>
+                      {episode.air_date && (
+                        <time
+                          dateTime={episode.air_date}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <CalendarDays size={14} />
+                          {formatEpisodeDate(episode.air_date)}
+                        </time>
+                      )}
+                    </div>
+                    <h3 className="mt-2 truncate text-base font-bold text-foreground sm:text-lg">
                       {episode.name || `Episode ${episode.episode_number}`}
                     </h3>
-                    {episode.vote_average > 0 && (
-                      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-white">
-                        <Star size={14} fill="currentColor" />
-                        {episode.vote_average.toFixed(1)}
-                      </span>
+                    {episode.overview && (
+                      <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                        {episode.overview}
+                      </p>
                     )}
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-muted-foreground">
+                      {episode.runtime && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock3 size={14} />
+                          {episode.runtime} min
+                        </span>
+                      )}
+                      {episode.vote_average > 0 && (
+                        <span className="inline-flex items-center gap-1.5 text-primary">
+                          <Star size={14} fill="currentColor" />
+                          {episode.vote_average.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="mt-1 text-sm font-medium text-zinc-300">
-                    Episode {episode.episode_number}
-                    {episode.runtime ? ` · ${episode.runtime}m` : ""}
-                  </p>
-                  {episode.overview && (
-                    <p className="mt-2 line-clamp-2 text-sm leading-5 text-zinc-300">
-                      {episode.overview}
-                    </p>
-                  )}
+                  <span className="inline-flex shrink-0 items-center gap-2 self-end rounded-xl bg-primary/10 px-3.5 py-2.5 text-sm font-bold text-primary transition group-hover/episode:bg-primary group-hover/episode:text-primary-foreground sm:self-auto">
+                    <Play size={15} fill="currentColor" />
+                    <span className="hidden md:inline">Watch</span>
+                  </span>
                 </div>
+                <EpisodeProgressBar
+                  label={`Season ${selectedSeason}, episode ${episode.episode_number} playback progress`}
+                  percent={episodeProgress[episode.episode_number] ?? 0}
+                  trackClassName="bg-muted"
+                />
               </Link>
             ))}
           </div>

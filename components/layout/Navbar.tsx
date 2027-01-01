@@ -106,6 +106,10 @@ export default function Navbar() {
             <Link
               href="/search"
               aria-label="Search movies and TV shows"
+              onClick={() => {
+                window.sessionStorage.setItem("lalawatch:focus-search", "true");
+                window.dispatchEvent(new Event("lalawatch:focus-search"));
+              }}
               className="grid size-9 place-items-center rounded-full text-foreground/75 transition duration-200 hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-10"
             >
               <Search size={19} strokeWidth={2.2} />

@@ -19,6 +19,11 @@ type ContinueWatchingIdentity = Pick<
   "mediaType" | "mediaId" | "seasonNumber" | "episodeNumber"
 >;
 
+export type ContinueWatchingProgress = Pick<
+  ContinueWatchingEntry,
+  "currentTime" | "duration"
+>;
+
 function entrySuffix(entry: ContinueWatchingIdentity) {
   return [
     entry.mediaType,
@@ -26,6 +31,26 @@ function entrySuffix(entry: ContinueWatchingIdentity) {
     entry.seasonNumber ?? 1,
     entry.episodeNumber ?? 1,
   ].join(":");
+}
+
+export function getContinueWatchingProgress(
+  entry: ContinueWatchingIdentity,
+): ContinueWatchingProgress | null {
+  try {
+    const suffix = entrySuffix(entry);
+    const currentTime = Number(
+      window.localStorage.getItem(`${PROGRESS_KEY_PREFIX}${suffix}`),
+    );
+    if (!Number.isFinite(currentTime) || currentTime <= 0) return null;
+
+    return {
+      currentTime,
+      duration: readMetadata(suffix)?.duration,
+    };
+  } catch (error) {
+    console.error("Could not read playback progress:", error);
+    return null;
+  }
 }
 
 function isMediaType(value: string): value is ContinueWatchingEntry["mediaType"] {

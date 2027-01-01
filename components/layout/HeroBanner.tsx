@@ -11,17 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import {
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import YouTube, {
-  type YouTubePlayer,
-  type YouTubeProps,
-} from "react-youtube";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import StreamingPlayer from "@/components/player/StreamingPlayer";
 import { usePlayerSelection } from "@/components/player/PlayerSelectionContext";
 
@@ -93,8 +83,8 @@ export default function HeroBanner({
   const [trailerMuted, setTrailerMuted] = useState(true);
   const [mutePreferenceLoaded, setMutePreferenceLoaded] = useState(false);
   const [continueReadyFor, setContinueReadyFor] = useState<string | null>(null);
-  const trailerPlayerRef = useRef<YouTubePlayer | null>(null);
   const heroSectionRef = useRef<HTMLElement | null>(null);
+  const [pageOrigin, setPageOrigin] = useState<string | null>(null);
   const [trailerPreview, setTrailerPreview] = useState<{
     itemKey: string;
     key: string;
@@ -117,24 +107,16 @@ export default function HeroBanner({
     : null;
   const trailerLoaded = trailerLoadedFor === activeItemKey;
   const continueReady = continueReadyFor === activeItemKey;
-  const trailerOptions = useMemo<YouTubeProps["opts"]>(
-    () => ({
-      width: "100%",
-      height: "100%",
-      playerVars: {
-        autoplay: 1,
-        controls: 0,
-        disablekb: 1,
-        fs: 0,
-        iv_load_policy: 3,
-        mute: 1,
-        modestbranding: 1,
-        playsinline: 1,
-        rel: 0,
-      },
-    }),
-    [],
-  );
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setPageOrigin(window.location.origin);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -303,34 +285,28 @@ export default function HeroBanner({
     setPlayerOpen(true);
   };
   const trailerSession = trailerSessionRef.current;
-  const handleTrailerReady: YouTubeProps["onReady"] = ({ target }) => {
-    const iframe =
-      heroSectionRef.current?.querySelector<HTMLIFrameElement>("iframe") ??
-      null;
-    if (!iframe?.isConnected || trailerSessionRef.current !== trailerSession) {
-      return;
-    }
-
-    trailerPlayerRef.current = target;
-    sendTrailerCommand(iframe, trailerMuted ? "mute" : "unMute");
-    sendTrailerCommand(iframe, "playVideo");
-    setTrailerLoadedFor(`${mediaType}:${media.id}`);
-  };
-  const handleTrailerEnd: YouTubeProps["onEnd"] = ({ target }) => {
-    const iframe =
-      heroSectionRef.current?.querySelector<HTMLIFrameElement>("iframe") ??
-      null;
-    if (
-      trailerPlayerRef.current !== target ||
-      !iframe?.isConnected ||
-      trailerSessionRef.current !== trailerSession
-    ) {
-      return;
-    }
-
-    sendTrailerCommand(iframe, "seekTo", [0, true]);
-    sendTrailerCommand(iframe, "playVideo");
-  };
+  const trailerEmbedUrl =
+    trailerKey &&
+    mountedTrailerKey === trailerKey &&
+    pageOrigin
+      ? `https://www.youtube.com/embed/${encodeURIComponent(mountedTrailerKey)}?${new URLSearchParams(
+          {
+            autoplay: "1",
+            controls: "0",
+            disablekb: "1",
+            enablejsapi: "1",
+            fs: "0",
+            iv_load_policy: "3",
+            loop: "1",
+            modestbranding: "1",
+            mute: trailerMuted ? "1" : "0",
+            origin: pageOrigin,
+            playsinline: "1",
+            playlist: mountedTrailerKey,
+            rel: "0",
+          },
+        )}`
+      : null;
 
   return (
     <>
@@ -381,15 +357,27 @@ export default function HeroBanner({
           <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 via-zinc-950 to-black" />
         )}
 
-        {trailerKey && mountedTrailerKey === trailerKey && (
-          <YouTube
-            videoId={mountedTrailerKey}
+        {trailerEmbedUrl && (
+          <iframe
+            key={mountedTrailerKey}
+            src={trailerEmbedUrl}
             title={`${title} trailer preview`}
             className="hero-trailer-frame pointer-events-none"
-            iframeClassName="absolute inset-0 h-full w-full"
-            opts={trailerOptions}
-            onReady={handleTrailerReady}
-            onEnd={handleTrailerEnd}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            onLoad={(event) => {
+              if (
+                !activeItemKey ||
+                trailerSessionRef.current !== trailerSession
+              ) {
+                return;
+              }
+
+              sendTrailerCommand(
+                event.currentTarget,
+                trailerMuted ? "mute" : "unMute",
+              );
+              setTrailerLoadedFor(activeItemKey);
+            }}
           />
         )}
 

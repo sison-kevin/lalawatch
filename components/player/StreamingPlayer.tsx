@@ -743,7 +743,11 @@ export default function StreamingPlayer({
               src={embedUrl}
               title={`${title} ${mediaType === "tv" ? `season ${seasonNumber} episode ${episodeNumber}` : ""} player`}
               className="absolute inset-0 h-full w-full"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+              allow={
+                selectedProvider === "vidy"
+                  ? "autoplay; fullscreen *; encrypted-media; picture-in-picture; clipboard-write"
+                  : "autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+              }
               allowFullScreen
               loading="lazy"
               referrerPolicy={
