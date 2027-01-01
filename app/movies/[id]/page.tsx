@@ -2,6 +2,10 @@ import Image from "next/image";
 import HeroBanner from "@/components/layout/HeroBanner";
 import SimilarTitlesCarousel from "@/components/movie/SimilarTitlesCarousel";
 import {
+  PlayerSelectionControl,
+  PlayerSelectionProvider,
+} from "@/components/player/PlayerSelectionContext";
+import {
   getMovieDetails,
   type SimilarTitle,
   type TMDBCastMember,
@@ -25,27 +29,29 @@ export default async function MoviePage({
 
   return (
     <main className="bg-background text-foreground">
-      <HeroBanner
-        detailPage
-        items={[
-          {
-            media: movie,
-            mediaType: "movie",
-          },
-        ]}
-      />
+      <PlayerSelectionProvider>
+        <HeroBanner
+          detailPage
+          items={[
+            {
+              media: movie,
+              mediaType: "movie",
+            },
+          ]}
+        />
 
-      {/* ACTORS */}
+        {/* ACTORS */}
 
-      <section id="cast" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 sm:px-8">
+        <section id="cast" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 sm:px-8">
 
-        <h2 className="mb-8 text-3xl font-bold">
-          Cast
-        </h2>
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <h2 className="text-3xl font-bold">Cast</h2>
+            <PlayerSelectionControl mediaType="movie" />
+          </div>
 
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 
-          {cast
+            {cast
             .slice(0, 12)
             .map((actor) => (
 
@@ -85,15 +91,16 @@ export default async function MoviePage({
 
             ))}
 
-        </div>
+          </div>
 
-      </section>
+        </section>
 
-      <SimilarTitlesCarousel
-        title="Similar Movies"
-        mediaType="movie"
-        titles={similar}
-      />
+        <SimilarTitlesCarousel
+          title="Similar Movies"
+          mediaType="movie"
+          titles={similar}
+        />
+      </PlayerSelectionProvider>
 
     </main>
   );

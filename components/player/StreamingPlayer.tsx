@@ -8,8 +8,20 @@ import {
   removeContinueWatchingEntry,
   saveContinueWatchingEntry,
 } from "@/lib/continue-watching";
+import {
+  STREAMING_PLAYERS,
+  type StreamingPlayerId,
+} from "@/lib/streaming-players";
+import PlayerSelector from "@/components/player/PlayerSelector";
 
 const VIDARIUM_ORIGIN = "https://vidarium.st";
+const VIDY_ORIGIN = "https://vidy.st";
+const VIDY_ORIGINS = new Set([VIDY_ORIGIN, "https://www.vidy.st"]);
+const CINEZO_ORIGIN = "https://player.cinezo.live";
+const VUMETO_ORIGIN = "https://player.vumeto.live";
+const VIDEASY_ORIGIN = "https://player.videasy.org";
+const CINEZO_OPTIONS =
+  "autoplay=false&poster=true&chromecast=true&servericon=true&setting=true&pip=true&font=Roboto&fontcolor=6f63ff&fontsize=20&opacity=0.5&hidenextbutton=true&hideposter=true&hidechromecast=true&hideepisodelist=true&hideservericon=true&hideprimarycolor=true&hidesecondarycolor=true&hideiconcolor=true&hideprogresscontrol=true&hideiconset=true&hideautonext=true&hideautoplay=true&primarycolor=e8b86d&secondarycolor=0a0a12&iconcolor=ffffff";
 
 type StreamingPlayerCommonProps = {
   title: string;
@@ -25,6 +37,7 @@ type StreamingPlayerCommonProps = {
   nextEpisode?: boolean;
   episodeSelector?: boolean;
   autoplayNextEpisode?: boolean;
+  provider?: StreamingPlayerId;
   onExit?: () => void;
 };
 
@@ -62,8 +75,11 @@ export default function StreamingPlayer({
   nextEpisode = false,
   episodeSelector = false,
   autoplayNextEpisode = false,
+  provider = "vidarium",
   onExit,
 }: StreamingPlayerProps) {
+  const [selectedProvider, setSelectedProvider] =
+    useState<StreamingPlayerId>(provider);
   const availableSeasons = seasons.filter(
     (season) => season.season_number > 0 && season.episode_count > 0,
   );
@@ -90,9 +106,10 @@ export default function StreamingPlayer({
       : initialEpisode <= startingEpisodeCount)
       ? initialEpisode
       : 1;
-  const [seasonNumber] = useState(startingSeason);
-  const [episodeNumber] = useState(startingEpisode);
+  const [seasonNumber, setSeasonNumber] = useState(startingSeason);
+  const [episodeNumber, setEpisodeNumber] = useState(startingEpisode);
   const [playbackProgress, setPlaybackProgress] = useState(progress ?? 0);
+  const [parentOrigin, setParentOrigin] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastContinueWatchingCheckpoint = useRef({ key: "", checkpoint: -1 });
 
@@ -117,6 +134,41 @@ export default function StreamingPlayer({
     progress !== undefined ? progressKey : null,
   );
   const progressReady = loadedProgressKey === progressKey;
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setParentOrigin(window.location.origin);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function changeProvider(value: string) {
+    const nextProvider = STREAMING_PLAYERS.find(
+      (streamingPlayer) =>
+        streamingPlayer.id === value &&
+        streamingPlayer.mediaTypes.some(
+          (supportedType) => supportedType === mediaType,
+        ),
+    )?.id;
+    if (!nextProvider) return;
+
+    try {
+      const savedPlayback = window.localStorage.getItem(progressKey);
+      if (savedPlayback !== null) {
+        const savedProgress = Number(savedPlayback);
+        if (Number.isFinite(savedProgress) && savedProgress >= 0) {
+          setPlaybackProgress(savedProgress);
+        }
+      }
+    } catch (error) {
+      console.error("Could not read saved playback progress:", error);
+    }
+
+    setSelectedProvider(nextProvider);
+  }
 
   useEffect(() => {
     let active = true;
@@ -156,15 +208,7 @@ export default function StreamingPlayer({
         return;
       }
 
-      if (
-        event.origin !== VIDARIUM_ORIGIN ||
-        !event.data ||
-        typeof event.data !== "object"
-      ) {
-        return;
-      }
-
-      const payload = event.data as {
+      let payload: {
         type?: unknown;
         event?: unknown;
         id?: unknown;
@@ -172,12 +216,204 @@ export default function StreamingPlayer({
         season?: unknown;
         episode?: unknown;
         time?: unknown;
+        currentTime?: unknown;
         duration?: unknown;
       };
+      if (selectedProvider === "vidarium") {
+        if (
+          event.origin !== VIDARIUM_ORIGIN ||
+          !event.data ||
+          typeof event.data !== "object"
+        ) {
+          return;
+        }
+        payload = event.data as typeof payload;
+      } else if (selectedProvider === "vidy") {
+        if (
+          !VIDY_ORIGINS.has(event.origin) ||
+          typeof event.data !== "string"
+        ) {
+          return;
+        }
+        let vidyMessage: typeof payload;
+        try {
+          vidyMessage = JSON.parse(event.data) as typeof payload;
+        } catch {
+          return;
+        }
+        if (
+          !vidyMessage ||
+          (vidyMessage.type !== undefined &&
+            vidyMessage.type !== "PLAYER_EVENT")
+        ) {
+          return;
+        }
+        payload = {
+          ...vidyMessage,
+          time: vidyMessage.currentTime,
+        };
+      } else if (selectedProvider === "vumeto") {
+        if (
+          event.origin !== VUMETO_ORIGIN ||
+          !event.data ||
+          typeof event.data !== "object"
+        ) {
+          return;
+        }
+
+        const message = event.data as {
+          type?: unknown;
+          event?: unknown;
+          name?: unknown;
+          data?: unknown;
+          payload?: unknown;
+          id?: unknown;
+          season?: unknown;
+          episode?: unknown;
+          currentTime?: unknown;
+          duration?: unknown;
+          completed?: unknown;
+        };
+        const eventName =
+          message.event ??
+          message.name ??
+          (typeof message.type === "string" &&
+          message.type.startsWith("gaia:")
+            ? message.type
+            : undefined);
+        const details =
+          message.data && typeof message.data === "object"
+            ? (message.data as typeof message)
+            : message.payload && typeof message.payload === "object"
+              ? (message.payload as typeof message)
+              : message;
+        if (
+          (eventName !== "gaia:playback-progress" &&
+            eventName !== "gaia:embed-episode-change") ||
+          details.id !== String(mediaId) &&
+            details.id !== mediaId
+        ) {
+          return;
+        }
+
+        const eventSeason =
+          Number.isSafeInteger(details.season) && Number(details.season) >= 0
+            ? Number(details.season)
+            : seasonNumber;
+        const eventEpisode =
+          Number.isSafeInteger(details.episode) && Number(details.episode) > 0
+            ? Number(details.episode)
+            : episodeNumber;
+        if (eventName === "gaia:embed-episode-change") {
+          if (mediaType !== "tv" && mediaType !== "anime") return;
+          if (details.type !== mediaType) return;
+          if (
+            mediaType === "tv" &&
+            !seasons.some(
+              (season) =>
+                season.season_number === eventSeason &&
+                eventEpisode <= season.episode_count,
+            )
+          ) {
+            return;
+          }
+          setSeasonNumber(eventSeason);
+          setEpisodeNumber(eventEpisode);
+          const nextUrl = new URL(window.location.href);
+          if (mediaType === "tv") {
+            nextUrl.searchParams.set("season", String(eventSeason));
+          }
+          nextUrl.searchParams.set("episode", String(eventEpisode));
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+          );
+          return;
+        }
+
+        if (details.type !== mediaType) return;
+        if (details.completed === true) {
+          removeContinueWatchingEntry({
+            mediaType,
+            mediaId,
+            ...(mediaType === "tv"
+              ? { seasonNumber: eventSeason, episodeNumber: eventEpisode }
+              : {}),
+            ...(mediaType === "anime" ? { episodeNumber: eventEpisode } : {}),
+          });
+          const eventProgressKey =
+            `lalawatch:progress:${mediaType}:${mediaId}:` +
+            `${eventSeason}:${eventEpisode}`;
+          try {
+            window.localStorage.removeItem(eventProgressKey);
+          } catch (error) {
+            console.error("Could not clear completed playback progress:", error);
+          }
+          return;
+        }
+
+        if (
+          typeof details.currentTime !== "number" ||
+          !Number.isFinite(details.currentTime) ||
+          details.currentTime < 0
+        ) {
+          return;
+        }
+        const eventProgressKey =
+          `lalawatch:progress:${mediaType}:${mediaId}:` +
+          `${eventSeason}:${eventEpisode}`;
+        const duration =
+          typeof details.duration === "number" &&
+          Number.isFinite(details.duration) &&
+          details.duration > 0
+            ? details.duration
+            : undefined;
+        try {
+          window.localStorage.setItem(
+            eventProgressKey,
+            String(details.currentTime),
+          );
+        } catch (error) {
+          console.error("Could not save playback progress:", error);
+        }
+
+        const checkpoint = Math.floor(details.currentTime / 10);
+        if (lastContinueWatchingCheckpoint.current.key !== eventProgressKey) {
+          lastContinueWatchingCheckpoint.current = {
+            key: eventProgressKey,
+            checkpoint: -1,
+          };
+        }
+        if (
+          details.currentTime >= 1 &&
+          checkpoint > lastContinueWatchingCheckpoint.current.checkpoint
+        ) {
+          lastContinueWatchingCheckpoint.current.checkpoint = checkpoint;
+          saveContinueWatchingEntry({
+            mediaType,
+            mediaId,
+            title,
+            backdropUrl,
+            ...(mediaType === "tv"
+              ? { seasonNumber: eventSeason, episodeNumber: eventEpisode }
+              : {}),
+            ...(mediaType === "anime" ? { episodeNumber: eventEpisode } : {}),
+            currentTime: details.currentTime,
+            duration,
+            updatedAt: Date.now(),
+          });
+        }
+        return;
+      } else {
+        return;
+      }
+
       if (
-        payload.type !== "vidarium" ||
-        payload.id !== mediaId ||
-        payload.kind !== mediaType
+        selectedProvider === "vidarium" &&
+        (payload.type !== "vidarium" ||
+          payload.id !== mediaId ||
+          payload.kind !== mediaType)
       ) {
         return;
       }
@@ -194,11 +430,7 @@ export default function StreamingPlayer({
         Number(payload.episode) > 0
           ? Number(payload.episode)
           : episodeNumber;
-      if (
-        payload.event === "ended" &&
-        typeof payload.time === "number" &&
-        Number.isFinite(payload.time)
-      ) {
+      if (payload.event === "ended") {
         removeContinueWatchingEntry({
           mediaType,
           mediaId,
@@ -220,7 +452,9 @@ export default function StreamingPlayer({
       }
 
       if (
-        !["time", "play", "pause", "seeked"].includes(String(payload.event)) ||
+        !["time", "play", "pause", "seeked", "timeupdate"].includes(
+          String(payload.event),
+        ) ||
         typeof payload.time !== "number" ||
         !Number.isFinite(payload.time) ||
         payload.time < 0
@@ -285,19 +519,95 @@ export default function StreamingPlayer({
     seasonNumber,
     title,
     vidariumProgressKey,
+    selectedProvider,
+    seasons,
   ]);
 
   let embedUrl: string | null = null;
-  if (validId && mediaType === "movie") {
-    embedUrl = `${VIDARIUM_ORIGIN}/embed/movie/${validId}`;
+  if (validId && selectedProvider === "vumeto" && parentOrigin) {
+    const mediaPath =
+      mediaType === "movie"
+        ? `movie/${validId}`
+        : mediaType === "tv"
+          ? `tv/${validId}/${seasonNumber}/${episodeNumber}`
+          : `anime/anilist/${validId}/${episodeNumber}`;
+    const vumetoParams = new URLSearchParams({
+      autoplay: autoplay ? "1" : "0",
+      muted: "0",
+      autonext: autoplayNextEpisode ? "1" : "0",
+      parentOrigin,
+    });
+    if (
+      progressReady &&
+      playbackProgress > 5 &&
+      (mediaType === "movie" || mediaType === "tv")
+    ) {
+      vumetoParams.set("start", String(Math.floor(playbackProgress)));
+    }
+    if (mediaType === "anime") vumetoParams.set("dub", "sub");
+    embedUrl = `${VUMETO_ORIGIN}/embed/${mediaPath}?${vumetoParams.toString()}`;
+  } else if (
+    validId &&
+    selectedProvider === "videasy" &&
+    (mediaType === "movie" || mediaType === "tv")
+  ) {
+    const videasyParams = new URLSearchParams();
+    if (typeof color === "string" && /^#?[0-9a-f]{6}$/i.test(color)) {
+      videasyParams.set("color", color.replace(/^#/, "").toUpperCase());
+    }
+    if (progressReady && playbackProgress > 0) {
+      videasyParams.set("progress", String(Math.floor(playbackProgress)));
+    }
+    if (mediaType === "tv") {
+      if (nextEpisode) videasyParams.set("nextEpisode", "true");
+      if (episodeSelector) videasyParams.set("episodeSelector", "true");
+      if (autoplayNextEpisode) {
+        videasyParams.set("autoplayNextEpisode", "true");
+      }
+    }
+    const mediaPath =
+      mediaType === "movie"
+        ? `movie/${validId}`
+        : `tv/${validId}/${seasonNumber}/${episodeNumber}`;
+    embedUrl = `${VIDEASY_ORIGIN}/${mediaPath}`;
+    if (videasyParams.size > 0) {
+      embedUrl += `?${videasyParams.toString()}`;
+    }
+  } else if (validId && selectedProvider === "cinezo") {
+    const mediaPath =
+      mediaType === "movie"
+        ? `movie/${validId}`
+        : mediaType === "tv"
+          ? `tv/${validId}/${seasonNumber}/${episodeNumber}`
+          : `anime/${validId}/${episodeNumber}`;
+    const cinezoParams = new URLSearchParams(CINEZO_OPTIONS);
+    if (mediaType === "anime") cinezoParams.set("dub", "true");
+    embedUrl = `${CINEZO_ORIGIN}/embed/${mediaPath}?${cinezoParams.toString()}`;
+  } else if (validId && mediaType === "movie") {
+    const playerOrigin =
+      selectedProvider === "vidy" ? VIDY_ORIGIN : VIDARIUM_ORIGIN;
+    embedUrl =
+      selectedProvider === "vidy"
+        ? `${playerOrigin}/movie/${validId}`
+        : `${playerOrigin}/embed/movie/${validId}`;
   } else if (
     validId &&
     mediaType === "tv" &&
     (!selectedSeason || episodeNumber <= episodeCount)
   ) {
-    embedUrl = `${VIDARIUM_ORIGIN}/embed/tv/${validId}/${seasonNumber}/${episodeNumber}`;
+    const playerOrigin =
+      selectedProvider === "vidy" ? VIDY_ORIGIN : VIDARIUM_ORIGIN;
+    embedUrl =
+      selectedProvider === "vidy"
+        ? `${playerOrigin}/tv/${validId}/${seasonNumber}/${episodeNumber}`
+        : `${playerOrigin}/embed/tv/${validId}/${seasonNumber}/${episodeNumber}`;
   } else if (validId && mediaType === "anime") {
-    embedUrl = `${VIDARIUM_ORIGIN}/embed/anime/${validId}/${episodeNumber}`;
+    const playerOrigin =
+      selectedProvider === "vidy" ? VIDY_ORIGIN : VIDARIUM_ORIGIN;
+    embedUrl =
+      selectedProvider === "vidy"
+        ? `${playerOrigin}/anime/${validId}/${episodeNumber}`
+        : `${playerOrigin}/embed/anime/${validId}/${episodeNumber}`;
   }
 
   if (embedUrl) {
@@ -306,14 +616,31 @@ export default function StreamingPlayer({
       typeof color === "string" && /^#?[0-9a-f]{6}$/i.test(color)
         ? color.replace(/^#/, "").toLowerCase()
         : "DC2626";
-    params.set("color", safeColor);
-    if (progressReady && playbackProgress > 0) {
-      params.set("t", String(Math.floor(playbackProgress)));
+    if (selectedProvider !== "cinezo" && selectedProvider !== "videasy") {
+      params.set(
+        "color",
+        selectedProvider === "vidy" ? safeColor.toUpperCase() : safeColor,
+      );
+      if (progressReady && playbackProgress > 0) {
+        params.set(
+          selectedProvider === "vidy" ? "progress" : "t",
+          String(Math.floor(playbackProgress)),
+        );
+      }
+      if (selectedProvider === "vidy") {
+        if (autoplay) params.set("autoplay", "true");
+        if (nextEpisode) params.set("nextEpisode", "true");
+        if (episodeSelector) params.set("episodeSelector", "true");
+        if (autoplayNextEpisode) {
+          params.set("autoplayNextEpisode", "true");
+        }
+      } else {
+        if (!autoplay) params.set("autoplay", "0");
+        params.set("autonext", autoplayNextEpisode ? "1" : "0");
+        params.set("episodes", episodeSelector || nextEpisode ? "1" : "0");
+      }
+      embedUrl = `${embedUrl}?${params.toString()}`;
     }
-    if (!autoplay) params.set("autoplay", "0");
-    params.set("autonext", autoplayNextEpisode ? "1" : "0");
-    params.set("episodes", episodeSelector || nextEpisode ? "1" : "0");
-    embedUrl = `${embedUrl}?${params.toString()}`;
   }
 
   const handleExit = () => {
@@ -377,13 +704,27 @@ export default function StreamingPlayer({
               </h1>
             </div>
           </div>
+          <PlayerSelector
+            value={selectedProvider}
+            onChange={changeProvider}
+            mediaType={mediaType}
+            variant="dark"
+          />
         </div>
       ) : (
-        <div className="mb-5">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-red-300">
-            Now playing
-          </p>
-          <h2 className="mt-2 text-2xl font-bold text-white">{title}</h2>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-red-300">
+              Now playing
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-white">{title}</h2>
+          </div>
+          <PlayerSelector
+            value={selectedProvider}
+            onChange={changeProvider}
+            mediaType={mediaType}
+            variant="dark"
+          />
         </div>
       )}
 
@@ -405,7 +746,11 @@ export default function StreamingPlayer({
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
               allowFullScreen
               loading="lazy"
-              referrerPolicy="origin"
+              referrerPolicy={
+                selectedProvider === "vumeto"
+                  ? "strict-origin-when-cross-origin"
+                  : "origin"
+              }
             />
           </div>
           {!fullscreen && (
@@ -431,6 +776,8 @@ export default function StreamingPlayer({
         >
           {embedUrl && !progressReady
             ? "Restoring playback..."
+            : selectedProvider === "vumeto" && !parentOrigin
+              ? "Preparing player..."
             : mediaType === "tv"
             ? "Episode information is not available for this series."
             : mediaType === "anime"

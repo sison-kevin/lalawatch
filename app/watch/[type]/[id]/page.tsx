@@ -13,6 +13,7 @@ import {
   getTVShow,
   type TMDBTVSeason,
 } from "@/lib/tmdb";
+import { getStreamingPlayerId } from "@/lib/streaming-players";
 
 type Props = {
   params: Promise<{
@@ -29,6 +30,7 @@ type Props = {
     nextEpisode?: string | string[];
     episodeSelector?: string | string[];
     autoplayNextEpisode?: string | string[];
+    player?: string | string[];
   }>;
 };
 
@@ -98,6 +100,10 @@ export default async function WatchPage({ params, searchParams }: Props) {
     Number.isFinite(progressValue) && progressValue >= 0
     ? progressValue
     : undefined;
+  const provider = getStreamingPlayerId(
+    queryValue(query.player),
+    type,
+  );
   const optionEnabled = (
     value: string | string[] | undefined,
     defaultValue = false,
@@ -155,6 +161,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
         query.autoplayNextEpisode,
         animeEpisodeOptionsEnabled,
       )}
+      provider={provider}
     />
   );
 

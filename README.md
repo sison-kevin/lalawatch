@@ -111,6 +111,7 @@ Useful watch-page query parameters include:
 | `episodeSelector` | Enable episode selection within the external player | `episodeSelector=true` |
 | `autoplayNextEpisode` | Enable automatic progression to the next episode | `autoplayNextEpisode=true` |
 | `color` | Set the player accent color as a six-digit hex value | `color=DC2626` |
+| `player` | Choose the embedded streaming player; Videasy supports movies and TV | `player=videasy` |
 
 When a watch URL does not provide progress explicitly, Lalawatch looks for a browser-local key shaped like:
 
@@ -251,7 +252,7 @@ npm start
 
 ## Playback Notes
 
-The player is loaded inside an iframe from the configured external player service. Lalawatch constructs URLs using:
+The selected player is loaded inside an iframe from the external player service. Vidarium is the default; players can be changed from the TV episode picker or the watch controls. Lalawatch constructs URLs using:
 
 - TMDB IDs for movies
 - TMDB IDs plus season and episode numbers for TV shows

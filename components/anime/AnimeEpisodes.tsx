@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useState } from "react";
+import PlayerSelector from "@/components/player/PlayerSelector";
+import type { StreamingPlayerId } from "@/lib/streaming-players";
 import { getAnimeWatchHref } from "./anime-utils";
 
 const EPISODES_PER_PAGE = 24;
@@ -19,6 +21,7 @@ export default function AnimeEpisodes({
   episodeCount,
 }: AnimeEpisodesProps) {
   const [page, setPage] = useState(0);
+  const [player, setPlayer] = useState<StreamingPlayerId>("vidarium");
   const hasEpisodeCount =
     typeof episodeCount === "number" && episodeCount > 0;
   const totalPages = hasEpisodeCount
@@ -59,45 +62,53 @@ export default function AnimeEpisodes({
           </p>
         </div>
 
-        <form
-          action={`/watch/anime/${animeId}`}
-          method="get"
-          className="theme-surface flex items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm"
-        >
-          <label htmlFor="anime-episode-jump" className="sr-only">
-            Episode number
-          </label>
-          <input
-            id="anime-episode-jump"
-            name="episode"
-            type="number"
-            min={1}
-            max={hasEpisodeCount ? episodeCount : undefined}
-            defaultValue={1}
-            required
-            className="w-24 rounded-xl bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        <div className="flex flex-wrap items-center gap-3">
+          <PlayerSelector
+            mediaType="anime"
+            value={player}
+            onChange={setPlayer}
           />
-          <input type="hidden" name="fullscreen" value="1" />
-          <input type="hidden" name="autoplay" value="true" />
-          {hasNextEpisodes && (
-            <>
-              <input type="hidden" name="nextEpisode" value="true" />
-              <input type="hidden" name="episodeSelector" value="true" />
-              <input
-                type="hidden"
-                name="autoplayNextEpisode"
-                value="true"
-              />
-            </>
-          )}
-          <button
-            type="submit"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:opacity-90"
+          <form
+            action={`/watch/anime/${animeId}`}
+            method="get"
+            className="theme-surface flex items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm"
           >
-            <Play size={15} fill="currentColor" />
-            Watch
-          </button>
-        </form>
+            <label htmlFor="anime-episode-jump" className="sr-only">
+              Episode number
+            </label>
+            <input
+              id="anime-episode-jump"
+              name="episode"
+              type="number"
+              min={1}
+              max={hasEpisodeCount ? episodeCount : undefined}
+              defaultValue={1}
+              required
+              className="w-24 rounded-xl bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <input type="hidden" name="fullscreen" value="1" />
+            <input type="hidden" name="autoplay" value="true" />
+            <input type="hidden" name="player" value={player} />
+            {hasNextEpisodes && (
+              <>
+                <input type="hidden" name="nextEpisode" value="true" />
+                <input type="hidden" name="episodeSelector" value="true" />
+                <input
+                  type="hidden"
+                  name="autoplayNextEpisode"
+                  value="true"
+                />
+              </>
+            )}
+            <button
+              type="submit"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:opacity-90"
+            >
+              <Play size={15} fill="currentColor" />
+              Watch
+            </button>
+          </form>
+        </div>
       </div>
 
       {hasEpisodeCount ? (
@@ -106,7 +117,7 @@ export default function AnimeEpisodes({
             {episodes.map((episode) => (
               <Link
                 key={episode}
-                href={getAnimeWatchHref(anime, episode)}
+                href={`${getAnimeWatchHref(anime, episode)}&player=${player}`}
                 aria-label={`Watch episode ${episode}`}
                 className="theme-surface group flex min-h-24 flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
               >

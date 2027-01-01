@@ -23,6 +23,7 @@ import YouTube, {
   type YouTubeProps,
 } from "react-youtube";
 import StreamingPlayer from "@/components/player/StreamingPlayer";
+import { usePlayerSelection } from "@/components/player/PlayerSelectionContext";
 
 const TRAILER_MUTE_PREFERENCE_KEY = "lalawatch:hero-trailer-muted";
 const YOUTUBE_ORIGINS = new Set([
@@ -87,6 +88,7 @@ export default function HeroBanner({
   const [activeIndex, setActiveIndex] = useState(0);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [playerProgress, setPlayerProgress] = useState(0);
+  const playerSelection = usePlayerSelection();
   const [isHovered, setIsHovered] = useState(false);
   const [trailerMuted, setTrailerMuted] = useState(true);
   const [mutePreferenceLoaded, setMutePreferenceLoaded] = useState(false);
@@ -527,6 +529,7 @@ export default function HeroBanner({
           autoplay
           nextEpisode={mediaType === "tv"}
           autoplayNextEpisode={mediaType === "tv"}
+          provider={playerSelection?.provider ?? "vidarium"}
           onExit={() => setPlayerOpen(false)}
         />
       )}

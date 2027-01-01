@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PlayerSelector from "@/components/player/PlayerSelector";
+import type { StreamingPlayerId } from "@/lib/streaming-players";
 import type { TMDBTVEpisode, TMDBTVSeason } from "@/lib/tmdb";
 
 type TVEpisodesProps = {
@@ -55,6 +57,7 @@ export default function TVEpisodes({
   const [searchTerm, setSearchTerm] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("ascending");
   const [viewMode, setViewMode] = useState<ViewMode>("carousel");
+  const [player, setPlayer] = useState<StreamingPlayerId>("vidarium");
 
   const loadSeason = useCallback(
     async (seasonNumber: number) => {
@@ -218,6 +221,11 @@ export default function TVEpisodes({
         </div>
 
         <div className="flex items-center gap-2">
+          <PlayerSelector
+            mediaType="tv"
+            value={player}
+            onChange={setPlayer}
+          />
           {searchOpen && (
             <label className="sr-only" htmlFor="episode-search">
               Search episodes
@@ -319,7 +327,7 @@ export default function TVEpisodes({
               {filteredEpisodes.map((episode) => (
                 <Link
                   key={episode.id}
-                  href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true`}
+                  href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true&player=${player}`}
                   className="group/episode relative block aspect-[16/9] min-w-[88%] snap-start overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 text-left transition duration-300 hover:scale-[1.01] hover:border-white/25 sm:min-w-[calc(50%-0.5rem)] xl:min-w-[calc(33.333%-0.75rem)]"
                 >
                   {episode.still_path ? (
@@ -373,7 +381,7 @@ export default function TVEpisodes({
             {filteredEpisodes.map((episode) => (
               <Link
                 key={episode.id}
-                href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true`}
+                href={`/watch/tv/${showId}?season=${selectedSeason}&episode=${episode.episode_number}&fullscreen=1&autoplay=true&nextEpisode=true&autoplayNextEpisode=true&player=${player}`}
                 className="group/episode relative block aspect-[16/6] max-h-[360px] min-h-[220px] w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 text-left transition hover:border-white/25"
               >
                 {episode.still_path ? (
