@@ -1,3 +1,5 @@
+import { STREAMING_REGION } from "@/lib/streaming-services";
+
 const BASE_URL = process.env.TMDB_BASE_URL;
 const API_KEY = process.env.TMDB_API_KEY;
 
@@ -27,12 +29,24 @@ export type TMDBPopularTitle = {
   first_air_date?: string | null;
   popularity: number;
   genres?: Array<{ id: number; name: string }>;
+  genre_ids?: number[];
+  origin_country?: string[];
 };
 
 export type TMDBPopularPage = {
   page: number;
   total_pages: number;
   results: TMDBPopularTitle[];
+};
+
+export type TMDBWatchProviderTitle = TMDBPopularTitle & {
+  media_type: "movie" | "tv";
+};
+
+export type TMDBWatchProviderPage = {
+  page: number;
+  totalPages: number;
+  results: TMDBWatchProviderTitle[];
 };
 
 export type TMDBTVSeason = {
@@ -57,6 +71,8 @@ export type TMDBTVSeasonDetails = {
   name: string;
   episodes: TMDBTVEpisode[];
 };
+
+const KOREAN_DRAMA_ORIGIN_COUNTRIES = ["KR"] as const;
 
 const options = {
   headers: {
@@ -135,6 +151,26 @@ export async function getGenres(genreId: number) {
   );
 }
 
+export async function getStudioMovies(
+  companyId: number,
+  page = 1,
+): Promise<TMDBPopularPage> {
+  if (!Number.isSafeInteger(companyId) || companyId <= 0) {
+    throw new Error("A valid studio company ID is required.");
+  }
+  if (!Number.isSafeInteger(page) || page < 1 || page > 500) {
+    throw new Error("Studio catalog page must be between 1 and 500.");
+  }
+
+  const data: TMDBPopularPage = await fetchFromTMDB(
+    `/discover/movie?include_adult=false&language=en-US&page=${page}&sort_by=popularity.desc&with_companies=${companyId}`,
+  );
+  return {
+    ...data,
+    total_pages: Math.min(data.total_pages, 500),
+  };
+}
+
 export async function getTVShowsByIds(ids: number[]): Promise<TMDBPopularTitle[]> {
   return Promise.all(
     ids.map(async (id) => {
@@ -167,12 +203,53 @@ export async function getAnimeTV() {
   );
 }
 
+export async function getKoreanDramas(page = 1): Promise<TMDBPopularPage> {
+  if (!Number.isSafeInteger(page) || page < 1 || page > 500) {
+    throw new Error("Korean drama page must be between 1 and 500.");
+  }
+
+  const originCountries = KOREAN_DRAMA_ORIGIN_COUNTRIES.join("|");
+  const today = new Date().toISOString().slice(0, 10);
+  const data: TMDBPopularPage = await fetchFromTMDB(
+    `/discover/tv?first_air_date.lte=${today}&include_adult=false&language=en-US&page=${page}&sort_by=first_air_date.desc&with_genres=18&without_genres=16&with_origin_country=${originCountries}`,
+  );
+  return {
+    ...data,
+    total_pages: Math.min(data.total_pages, 500),
+  };
+}
+
+export function prioritizeTrendingKoreanDramas(
+  popular: TMDBPopularPage,
+  trending: TMDBPopularPage,
+): TMDBPopularPage {
+  const originCountries = new Set<string>(KOREAN_DRAMA_ORIGIN_COUNTRIES);
+  const trendingKoreanDramas = trending.results.filter(
+    (show) =>
+      show.genre_ids?.includes(18) &&
+      !show.genre_ids.includes(16) &&
+      show.origin_country?.some((country) => originCountries.has(country)),
+  );
+  const trendingIds = new Set(trendingKoreanDramas.map((show) => show.id));
+  const remainingSlots = Math.max(0, 20 - trendingKoreanDramas.length);
+
+  return {
+    ...popular,
+    results: [
+      ...trendingKoreanDramas,
+      ...popular.results
+        .filter((show) => !trendingIds.has(show.id))
+        .slice(0, remainingSlots),
+    ],
+  };
+}
+
 export async function getSimilar(id: number) {
   return fetchFromTMDB(`/movie/${id}/similar`);
 }
 
-export async function getTrendingTV(): Promise<TMDBPopularPage> {
-  return fetchFromTMDB("/trending/tv/day");
+export async function getTrendingTV(page = 1): Promise<TMDBPopularPage> {
+  return fetchFromTMDB(`/trending/tv/day?page=${page}`);
 }
 
 export async function getPopularTV(page = 1): Promise<TMDBPopularPage> {
@@ -180,6 +257,47 @@ export async function getPopularTV(page = 1): Promise<TMDBPopularPage> {
   return {
     ...data,
     total_pages: Math.min(data.total_pages, 500),
+  };
+}
+
+export async function getTitlesByProvider(
+  providerId: number,
+  page = 1,
+): Promise<TMDBWatchProviderPage> {
+  if (!Number.isSafeInteger(providerId) || providerId <= 0) {
+    throw new Error("A valid streaming provider ID is required.");
+  }
+  if (!Number.isSafeInteger(page) || page < 1 || page > 500) {
+    throw new Error("Streaming provider page must be between 1 and 500.");
+  }
+
+  const discoverOptions =
+    `include_adult=false&language=en-US&page=${page}&sort_by=popularity.desc` +
+    `&watch_region=${STREAMING_REGION}&with_watch_monetization_types=flatrate` +
+    `&with_watch_providers=${providerId}`;
+  const [movies, shows] = await Promise.all([
+    fetchFromTMDB(`/discover/movie?${discoverOptions}`),
+    fetchFromTMDB(`/discover/tv?${discoverOptions}`),
+  ]);
+
+  const results: TMDBWatchProviderTitle[] = [
+    ...movies.results.map((item: TMDBPopularTitle) => ({
+      ...item,
+      media_type: "movie" as const,
+    })),
+    ...shows.results.map((item: TMDBPopularTitle) => ({
+      ...item,
+      media_type: "tv" as const,
+    })),
+  ].sort((first, second) => second.popularity - first.popularity);
+
+  return {
+    page,
+    totalPages: Math.min(
+      500,
+      Math.max(movies.total_pages, shows.total_pages),
+    ),
+    results,
   };
 }
 

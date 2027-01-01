@@ -11,7 +11,13 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import YouTube, {
   type YouTubePlayer,
   type YouTubeProps,
@@ -19,6 +25,30 @@ import YouTube, {
 import StreamingPlayer from "@/components/player/StreamingPlayer";
 
 const TRAILER_MUTE_PREFERENCE_KEY = "lalawatch:hero-trailer-muted";
+const YOUTUBE_ORIGINS = new Set([
+  "https://www.youtube.com",
+  "https://www.youtube-nocookie.com",
+]);
+
+function sendTrailerCommand(
+  iframe: HTMLIFrameElement | null,
+  command: string,
+  args: unknown[] = [],
+) {
+  if (!iframe?.isConnected || !iframe.src) return;
+
+  try {
+    const origin = new URL(iframe.src).origin;
+    if (!YOUTUBE_ORIGINS.has(origin)) return;
+
+    iframe.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func: command, args }),
+      "*",
+    );
+  } catch (error) {
+    console.error("Could not send hero trailer command:", error);
+  }
+}
 
 export type HeroItem = {
   mediaType: "movie" | "tv";
@@ -46,11 +76,13 @@ export type HeroItem = {
 type HeroBannerProps = {
   items: HeroItem[];
   detailPage?: boolean;
+  topLeftContent?: ReactNode;
 };
 
 export default function HeroBanner({
   items,
   detailPage = false,
+  topLeftContent,
 }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [playerOpen, setPlayerOpen] = useState(false);
@@ -60,6 +92,7 @@ export default function HeroBanner({
   const [mutePreferenceLoaded, setMutePreferenceLoaded] = useState(false);
   const [continueReadyFor, setContinueReadyFor] = useState<string | null>(null);
   const trailerPlayerRef = useRef<YouTubePlayer | null>(null);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
   const [trailerPreview, setTrailerPreview] = useState<{
     itemKey: string;
     key: string;
@@ -70,6 +103,9 @@ export default function HeroBanner({
     ? `${activeItem.mediaType}:${activeItem.media.id}`
     : null;
   const trailerSessionRef = useRef(0);
+  const [mountedTrailerKey, setMountedTrailerKey] = useState<string | null>(
+    null,
+  );
   const trailerKey = isHovered
     ? activeItem?.trailerKey !== undefined
       ? activeItem.trailerKey
@@ -84,11 +120,12 @@ export default function HeroBanner({
       width: "100%",
       height: "100%",
       playerVars: {
-        autoplay: 0,
+        autoplay: 1,
         controls: 0,
         disablekb: 1,
         fs: 0,
         iv_load_policy: 3,
+        mute: 1,
         modestbranding: 1,
         playsinline: 1,
         rel: 0,
@@ -136,32 +173,29 @@ export default function HeroBanner({
   }, [mutePreferenceLoaded, trailerMuted]);
 
   useEffect(() => {
-    const player = trailerPlayerRef.current;
-    if (!trailerKey || !trailerLoaded || !player) return;
-
-    try {
-      const iframe = player.getIframe();
-      if (!iframe?.isConnected) return;
-
-      if (trailerMuted) {
-        player.mute();
-      } else {
-        player.unMute();
-      }
-    } catch (error) {
-      console.error("Could not update hero trailer mute state:", error);
+    const iframe =
+      heroSectionRef.current?.querySelector<HTMLIFrameElement>("iframe") ??
+      null;
+    if (
+      !trailerKey ||
+      !trailerLoaded ||
+      !iframe?.isConnected
+    ) {
+      return;
     }
+
+    sendTrailerCommand(iframe, trailerMuted ? "mute" : "unMute");
   }, [trailerKey, trailerLoaded, trailerMuted]);
 
   useEffect(() => {
-    if (detailPage || isHovered || items.length <= 1) return;
+    if (detailPage || isHovered || playerOpen || items.length <= 1) return;
 
     const interval = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % items.length);
     }, 8000);
 
     return () => window.clearInterval(interval);
-  }, [detailPage, isHovered, items.length]);
+  }, [detailPage, isHovered, items.length, playerOpen]);
 
   useEffect(() => {
     if (
@@ -193,6 +227,7 @@ export default function HeroBanner({
 
         const data: { trailer?: unknown } = await response.json();
         if (active && typeof data.trailer === "string") {
+          setMountedTrailerKey(data.trailer);
           setTrailerPreview({
             itemKey: `${activeItem.mediaType}:${activeItem.media.id}`,
             key: data.trailer,
@@ -244,6 +279,12 @@ export default function HeroBanner({
       ? `https://image.tmdb.org/t/p/original${media.backdrop_path}`
       : null);
   const startPlayback = () => {
+    trailerSessionRef.current += 1;
+    setIsHovered(false);
+    setTrailerPreview(null);
+    setTrailerLoadedFor(null);
+    setMountedTrailerKey(null);
+
     let savedProgress = 0;
     try {
       const progressKey =
@@ -261,52 +302,45 @@ export default function HeroBanner({
   };
   const trailerSession = trailerSessionRef.current;
   const handleTrailerReady: YouTubeProps["onReady"] = ({ target }) => {
-    try {
-      const iframe = target.getIframe();
-      if (
-        !iframe?.isConnected ||
-        trailerSessionRef.current !== trailerSession
-      ) {
-        return;
-      }
-
-      trailerPlayerRef.current = target;
-      if (trailerMuted) {
-        target.mute();
-      } else {
-        target.unMute();
-      }
-      target.playVideo();
-      setTrailerLoadedFor(`${mediaType}:${media.id}`);
-    } catch (error) {
-      console.error("Could not start hero trailer:", error);
+    const iframe =
+      heroSectionRef.current?.querySelector<HTMLIFrameElement>("iframe") ??
+      null;
+    if (!iframe?.isConnected || trailerSessionRef.current !== trailerSession) {
+      return;
     }
+
+    trailerPlayerRef.current = target;
+    sendTrailerCommand(iframe, trailerMuted ? "mute" : "unMute");
+    sendTrailerCommand(iframe, "playVideo");
+    setTrailerLoadedFor(`${mediaType}:${media.id}`);
   };
   const handleTrailerEnd: YouTubeProps["onEnd"] = ({ target }) => {
-    try {
-      const iframe = target.getIframe();
-      if (
-        !iframe?.isConnected ||
-        trailerSessionRef.current !== trailerSession
-      ) {
-        return;
-      }
-
-      target.seekTo(0, true);
-      target.playVideo();
-    } catch (error) {
-      console.error("Could not loop hero trailer:", error);
+    const iframe =
+      heroSectionRef.current?.querySelector<HTMLIFrameElement>("iframe") ??
+      null;
+    if (
+      trailerPlayerRef.current !== target ||
+      !iframe?.isConnected ||
+      trailerSessionRef.current !== trailerSession
+    ) {
+      return;
     }
+
+    sendTrailerCommand(iframe, "seekTo", [0, true]);
+    sendTrailerCommand(iframe, "playVideo");
   };
 
   return (
     <>
       <section
+        ref={heroSectionRef}
         className="relative isolate min-h-[calc(100svh-4rem)] overflow-hidden bg-zinc-950 text-white"
         onMouseEnter={() => {
           trailerSessionRef.current += 1;
           setIsHovered(true);
-          trailerPlayerRef.current = null;
+          if (activeItem.trailerKey) {
+            setMountedTrailerKey(activeItem.trailerKey);
+          }
           setContinueReadyFor(null);
           setTrailerPreview(null);
           setTrailerLoadedFor(null);
@@ -314,10 +348,15 @@ export default function HeroBanner({
         onMouseLeave={() => {
           trailerSessionRef.current += 1;
           setIsHovered(false);
-          trailerPlayerRef.current = null;
+          const iframe =
+            heroSectionRef.current?.querySelector<HTMLIFrameElement>(
+              "iframe",
+            ) ?? null;
+          sendTrailerCommand(iframe, "pauseVideo");
           setContinueReadyFor(null);
           setTrailerPreview(null);
           setTrailerLoadedFor(null);
+          setMountedTrailerKey(null);
         }}
       >
         {backdropUrl ? (
@@ -340,10 +379,9 @@ export default function HeroBanner({
           <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 via-zinc-950 to-black" />
         )}
 
-        {trailerKey && (
+        {trailerKey && mountedTrailerKey === trailerKey && (
           <YouTube
-            key={`${activeItem.mediaType}-${activeItem.media.id}-${trailerKey}-video-only`}
-            videoId={trailerKey}
+            videoId={mountedTrailerKey}
             title={`${title} trailer preview`}
             className="hero-trailer-frame pointer-events-none"
             iframeClassName="absolute inset-0 h-full w-full"
@@ -355,6 +393,12 @@ export default function HeroBanner({
 
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/75 to-black/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-black/35" />
+
+        {topLeftContent && (
+          <div className="absolute left-5 top-5 z-20 sm:left-8 md:left-12 md:top-8">
+            {topLeftContent}
+          </div>
+        )}
 
         <div className="relative mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[1600px] items-end px-5 pb-16 pt-28 sm:px-8 md:px-12 md:pb-24">
           <div
@@ -449,11 +493,20 @@ export default function HeroBanner({
           </div>
         </div>
 
-        {trailerKey && (
+        {trailerKey && trailerLoaded && (
           <button
             type="button"
-            onClick={() => setTrailerMuted((current) => !current)}
+            onClick={() => {
+              const nextMuted = !trailerMuted;
+              setTrailerMuted(nextMuted);
+              const iframe =
+                heroSectionRef.current?.querySelector<HTMLIFrameElement>(
+                  "iframe",
+                ) ?? null;
+              sendTrailerCommand(iframe, nextMuted ? "mute" : "unMute");
+            }}
             aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            aria-pressed={trailerMuted}
             className="absolute bottom-6 right-6 z-20 grid size-11 place-items-center rounded-full border border-white/25 bg-black/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-black/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {trailerMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}

@@ -17,6 +17,7 @@ type PopularMediaCatalogProps = {
   initialItems: SearchResult[];
   initialPage: number;
   totalPages: number;
+  pageEndpoint?: string;
 };
 
 function sortByPopularity(items: SearchResult[]) {
@@ -54,6 +55,7 @@ export default function PopularMediaCatalog({
   initialItems,
   initialPage,
   totalPages: initialTotalPages,
+  pageEndpoint,
 }: PopularMediaCatalogProps) {
   const [items, setItems] = useState(() => sortByPopularity(initialItems));
   const [page, setPage] = useState(initialPage);
@@ -72,7 +74,7 @@ export default function PopularMediaCatalog({
 
     try {
       const response = await fetch(
-        `/api/catalog/${catalogType}?page=${page + 1}`,
+        `${pageEndpoint ?? `/api/catalog/${catalogType}`}?page=${page + 1}`,
       );
       if (!response.ok) {
         throw new Error(`Catalog request failed with status ${response.status}.`);
@@ -103,7 +105,7 @@ export default function PopularMediaCatalog({
       requestInFlightRef.current = false;
       setLoading(false);
     }
-  }, [catalogType, page, totalPages]);
+  }, [catalogType, page, pageEndpoint, totalPages]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;

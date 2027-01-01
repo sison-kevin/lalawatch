@@ -74,70 +74,6 @@ function readMetadata(key: string) {
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-function positiveInteger(value: unknown) {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-function readProgress(value: unknown) {
-  const progress = asRecord(value);
-  if (!progress) return null;
-
-  const watched = Number(progress.watched);
-  const duration = Number(progress.duration);
-  if (!Number.isFinite(watched) || watched < 0) return null;
-
-  return {
-    watched,
-    duration: Number.isFinite(duration) && duration > 0 ? duration : undefined,
-  };
-}
-
-function readLatestTVEpisode(history: Record<string, unknown>) {
-  const showProgress = asRecord(history.show_progress);
-  if (!showProgress) return null;
-
-  const episodes = Object.values(showProgress)
-    .map((value) => {
-      const episode = asRecord(value);
-      if (!episode) return null;
-
-      const progress = readProgress(episode.progress);
-      const seasonNumber = positiveInteger(episode.season);
-      const episodeNumber = positiveInteger(episode.episode);
-      const updatedAt = Number(episode.last_updated);
-      if (!progress || !seasonNumber || !episodeNumber) return null;
-
-      return {
-        seasonNumber,
-        episodeNumber,
-        progress,
-        updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0,
-      };
-    })
-    .filter((episode) => episode !== null);
-
-  if (episodes.length === 0) return null;
-
-  const lastSeason = positiveInteger(history.last_season_watched);
-  const lastEpisode = positiveInteger(history.last_episode_watched);
-  const lastWatched = episodes.find(
-    (episode) =>
-      episode.seasonNumber === lastSeason &&
-      episode.episodeNumber === lastEpisode,
-  );
-  return (
-    lastWatched ??
-    episodes.sort((first, second) => second.updatedAt - first.updatedAt)[0]
-  );
-}
-
 export function saveContinueWatchingEntry(entry: ContinueWatchingEntry) {
   try {
     const suffix = entrySuffix(entry);
@@ -158,104 +94,6 @@ export function saveContinueWatchingEntry(entry: ContinueWatchingEntry) {
     window.dispatchEvent(new Event(CONTINUE_WATCHING_EVENT));
   } catch (error) {
     console.error("Could not save continue-watching metadata:", error);
-  }
-}
-
-export function syncVidyMediaHistory(serializedHistory: string) {
-  let history: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(serializedHistory);
-    const record = asRecord(parsed);
-    if (!record) {
-      console.error("Vidy media history is not an object.");
-      return;
-    }
-    history = record;
-  } catch (error) {
-    console.error("Could not parse Vidy media history:", error);
-    return;
-  }
-
-  for (const value of Object.values(history)) {
-    const media = asRecord(value);
-    if (!media) continue;
-
-    const mediaType = media.mediaType;
-    const mediaId = positiveInteger(media.id);
-    if (
-      (mediaType !== "movie" && mediaType !== "tv" && mediaType !== "anime") ||
-      !mediaId
-    ) {
-      continue;
-    }
-
-    const episode = mediaType === "tv" ? readLatestTVEpisode(media) : null;
-    const progress =
-      mediaType === "tv" ? episode?.progress : readProgress(media.progress);
-    if (!progress) continue;
-
-    const seasonNumber = episode?.seasonNumber ?? 1;
-    const episodeNumber =
-      episode?.episodeNumber ??
-      positiveInteger(media.last_episode_watched) ??
-      1;
-    const entry: ContinueWatchingEntry = {
-      mediaType,
-      mediaId,
-      title:
-        typeof media.title === "string" && media.title.trim()
-          ? media.title
-          : `${mediaType.toUpperCase()} ${mediaId}`,
-      backdropUrl:
-        typeof media.background === "string" && media.background
-          ? media.background
-          : null,
-      ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
-      ...(mediaType === "anime" ? { episodeNumber } : {}),
-      currentTime: Math.max(progress.watched, 1),
-      duration: progress.duration,
-      updatedAt: Date.now(),
-    };
-    const suffix = entrySuffix(entry);
-
-    try {
-      const savedProgress = Number(
-        window.localStorage.getItem(`${PROGRESS_KEY_PREFIX}${suffix}`),
-      );
-      const metadata = readMetadata(suffix);
-      if (
-        progress.duration !== undefined &&
-        progress.watched >= progress.duration
-      ) {
-        if (Number.isFinite(savedProgress) || metadata) {
-          removeContinueWatchingEntry(entry);
-        }
-        continue;
-      }
-
-      const currentTime =
-        Number.isFinite(savedProgress) && savedProgress > 0
-          ? Math.max(savedProgress, progress.watched)
-          : Math.max(progress.watched, 1);
-      if (
-        !Number.isFinite(savedProgress) ||
-        !metadata ||
-        (progress.duration !== undefined &&
-          metadata.duration !== progress.duration) ||
-        Math.abs(currentTime - savedProgress) >= 10
-      ) {
-        saveContinueWatchingEntry({
-          ...entry,
-          currentTime,
-          updatedAt:
-            currentTime > savedProgress || !metadata
-              ? Date.now()
-              : metadata.updatedAt,
-        });
-      }
-    } catch (error) {
-      console.error("Could not sync Vidy media history:", error);
-    }
   }
 }
 
@@ -314,7 +152,27 @@ export function getContinueWatchingEntries() {
       });
     }
 
-    return entries.sort((first, second) => second.updatedAt - first.updatedAt);
+    entries.sort((first, second) => {
+      const recentFirst = second.updatedAt - first.updatedAt;
+      if (recentFirst !== 0) return recentFirst;
+
+      const seasonDifference =
+        (second.seasonNumber ?? 0) - (first.seasonNumber ?? 0);
+      return (
+        seasonDifference ||
+        (second.episodeNumber ?? 0) - (first.episodeNumber ?? 0)
+      );
+    });
+
+    const latestEntryByMedia = new Map<string, ContinueWatchingEntry>();
+    for (const entry of entries) {
+      const mediaKey = `${entry.mediaType}:${entry.mediaId}`;
+      if (!latestEntryByMedia.has(mediaKey)) {
+        latestEntryByMedia.set(mediaKey, entry);
+      }
+    }
+
+    return [...latestEntryByMedia.values()];
   } catch (error) {
     console.error("Could not read continue-watching data:", error);
     return [];

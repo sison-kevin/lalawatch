@@ -4,13 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
+import type { CSSProperties } from "react";
 import AnimeSearchButton from "@/components/anime/AnimeSearchButton";
 import ThemeSwitcher from "@/components/layout/ThemeSwitcher";
+import { getStreamingService } from "@/lib/streaming-services";
+import { getStudio } from "@/lib/studios";
 
 const links = [
   { href: "/", label: "Home" },
   { href: "/movies", label: "Movies" },
   { href: "/tv-shows", label: "TV Shows" },
+  { href: "/korean-dramas", label: "K-Dramas" },
   { href: "/anime", label: "Anime" },
 ];
 
@@ -18,11 +22,29 @@ export default function Navbar() {
   const pathname = usePathname();
   const isAnimePage =
     pathname === "/anime" || pathname.startsWith("/anime/");
+  const service = pathname.startsWith("/services/")
+    ? getStreamingService(pathname.split("/")[2] ?? "")
+    : undefined;
+  const studio = pathname.startsWith("/studios/")
+    ? getStudio(pathname.split("/")[2] ?? "")
+    : undefined;
+  const studioThemeStyle: (CSSProperties & {
+    "--studio-accent": string;
+  }) | undefined = studio
+    ? { "--studio-accent": studio.accentColor }
+    : undefined;
 
   if (pathname === "/my-comfort-show") return null;
 
   return (
-    <header className="theme-surface sticky top-0 z-50 border-b border-border bg-card/90 text-foreground shadow-sm backdrop-blur-xl">
+    <header
+      data-service={service?.slug}
+      data-studio={studio?.slug}
+      className={`theme-surface sticky top-0 z-50 border-b border-border bg-card/90 text-foreground shadow-sm backdrop-blur-xl ${
+        service ? "service-theme" : studio ? "studio-theme" : ""
+      }`}
+      style={studioThemeStyle}
+    >
       <div className="mx-auto flex min-h-16 max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:gap-x-6 sm:gap-y-3 sm:px-6 sm:py-3 lg:px-10">
         <Link
           href="/"

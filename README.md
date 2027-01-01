@@ -7,7 +7,7 @@ Lalawatch is a media discovery and player interface. It does not host, upload, o
 ## Features
 
 - **Unified home experience** - Featured movie, TV, and anime banners plus curated catalog rows.
-- **Movie discovery** - Trending, popular, top-rated, genre, and search results.
+- **Movie discovery** - Trending, popular, top-rated, genre, service-based, and search results.
 - **TV discovery** - Popular and trending shows with season and episode metadata.
 - **Anime discovery** - Popular anime with cast, recommendations, descriptions, and episode controls.
 - **Comfort shows** - A dedicated collection of preselected TV shows.

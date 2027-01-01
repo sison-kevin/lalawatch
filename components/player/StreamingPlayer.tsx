@@ -7,10 +7,9 @@ import type { TMDBTVSeason } from "@/lib/tmdb";
 import {
   removeContinueWatchingEntry,
   saveContinueWatchingEntry,
-  syncVidyMediaHistory,
 } from "@/lib/continue-watching";
 
-const VIDY_ORIGINS = new Set(["https://vidy.st", "https://www.vidy.st"]);
+const VIDARIUM_ORIGIN = "https://vidarium.st";
 
 type StreamingPlayerCommonProps = {
   title: string;
@@ -95,7 +94,7 @@ export default function StreamingPlayer({
   const [episodeNumber] = useState(startingEpisode);
   const [playbackProgress, setPlaybackProgress] = useState(progress ?? 0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const lastContinueWatchingCheckpoint = useRef(-1);
+  const lastContinueWatchingCheckpoint = useRef({ key: "", checkpoint: -1 });
 
   const selectedSeason = availableSeasons.find(
     (season) => season.season_number === seasonNumber,
@@ -113,6 +112,7 @@ export default function StreamingPlayer({
   const progressKey =
     `lalawatch:progress:${mediaType}:${mediaId}:` +
     `${seasonNumber}:${episodeNumber}`;
+  const vidariumProgressKey = `at-${mediaType}-${mediaId}`;
   const [loadedProgressKey, setLoadedProgressKey] = useState<string | null>(
     progress !== undefined ? progressKey : null,
   );
@@ -125,10 +125,15 @@ export default function StreamingPlayer({
     if (progress === undefined) {
       try {
         const savedProgress = Number(window.localStorage.getItem(progressKey));
+        const vidariumProgress = Number(
+          window.localStorage.getItem(vidariumProgressKey),
+        );
         nextProgress =
           Number.isFinite(savedProgress) && savedProgress > 0
             ? savedProgress
-            : 0;
+            : Number.isFinite(vidariumProgress) && vidariumProgress > 0
+              ? vidariumProgress
+              : 0;
       } catch (error) {
         console.error("Could not read saved playback progress:", error);
       }
@@ -143,132 +148,125 @@ export default function StreamingPlayer({
     return () => {
       active = false;
     };
-  }, [progress, progressKey]);
+  }, [progress, progressKey, vidariumProgressKey]);
 
   useEffect(() => {
     function handlePlayerMessage(event: MessageEvent<unknown>) {
+      if (event.source !== iframeRef.current?.contentWindow) {
+        return;
+      }
+
       if (
-        !VIDY_ORIGINS.has(event.origin) ||
-        event.source !== iframeRef.current?.contentWindow ||
-        typeof event.data !== "string"
+        event.origin !== VIDARIUM_ORIGIN ||
+        !event.data ||
+        typeof event.data !== "object"
       ) {
         return;
       }
 
-      let payload: unknown;
-      try {
-        payload = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-
-      if (!payload || typeof payload !== "object") return;
-      const message = payload as {
+      const payload = event.data as {
         type?: unknown;
         event?: unknown;
-        currentTime?: unknown;
+        id?: unknown;
+        kind?: unknown;
+        season?: unknown;
+        episode?: unknown;
+        time?: unknown;
         duration?: unknown;
-        data?: unknown;
       };
-      if (message.type === "MEDIA_DATA") {
-        if (typeof message.data === "string") {
-          syncVidyMediaHistory(message.data);
-        }
-        return;
-      }
-
       if (
-        (message.type !== undefined && message.type !== "PLAYER_EVENT") ||
-        !["timeupdate", "play", "pause", "ended"].includes(
-          String(message.event),
-        )
+        payload.type !== "vidarium" ||
+        payload.id !== mediaId ||
+        payload.kind !== mediaType
       ) {
         return;
       }
 
-      if (message.event === "ended") {
+      const eventSeason =
+        mediaType === "tv" &&
+        Number.isSafeInteger(payload.season) &&
+        Number(payload.season) > 0
+          ? Number(payload.season)
+          : seasonNumber;
+      const eventEpisode =
+        (mediaType === "tv" || mediaType === "anime") &&
+        Number.isSafeInteger(payload.episode) &&
+        Number(payload.episode) > 0
+          ? Number(payload.episode)
+          : episodeNumber;
+      if (
+        payload.event === "ended" &&
+        typeof payload.time === "number" &&
+        Number.isFinite(payload.time)
+      ) {
         removeContinueWatchingEntry({
           mediaType,
           mediaId,
-          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
-          ...(mediaType === "anime" ? { episodeNumber } : {}),
+          ...(mediaType === "tv"
+            ? { seasonNumber: eventSeason, episodeNumber: eventEpisode }
+            : {}),
+          ...(mediaType === "anime" ? { episodeNumber: eventEpisode } : {}),
         });
-        return;
-      }
-
-      const currentTime = message.currentTime;
-      const duration =
-        typeof message.duration === "number" &&
-        Number.isFinite(message.duration) &&
-        message.duration > 0
-          ? message.duration
-          : undefined;
-      if (message.event === "play") {
-        let resumeTime =
-          typeof currentTime === "number" &&
-          Number.isFinite(currentTime) &&
-          currentTime >= 0
-            ? currentTime
-            : 0;
-        if (resumeTime === 0) {
-          try {
-            const savedProgress = Number(
-              window.localStorage.getItem(progressKey),
-            );
-            resumeTime =
-              Number.isFinite(savedProgress) && savedProgress > 0
-                ? savedProgress
-                : 1;
-          } catch (error) {
-            console.error("Could not read saved playback progress:", error);
-            resumeTime = 1;
-          }
-        }
-
+        const eventProgressKey =
+          `lalawatch:progress:${mediaType}:${mediaId}:` +
+          `${eventSeason}:${eventEpisode}`;
         try {
-          window.localStorage.setItem(progressKey, String(resumeTime));
+          window.localStorage.removeItem(eventProgressKey);
+          window.localStorage.removeItem(vidariumProgressKey);
         } catch (error) {
-          console.error("Could not save playback progress:", error);
+          console.error("Could not clear completed playback progress:", error);
         }
-        saveContinueWatchingEntry({
-          mediaType,
-          mediaId,
-          title,
-          backdropUrl,
-          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
-          ...(mediaType === "anime" ? { episodeNumber } : {}),
-          currentTime: resumeTime,
-          duration,
-          updatedAt: Date.now(),
-        });
-        lastContinueWatchingCheckpoint.current = Math.floor(resumeTime / 10);
         return;
       }
 
       if (
-        typeof currentTime !== "number" ||
-        !Number.isFinite(currentTime) ||
-        currentTime < 0
+        !["time", "play", "pause", "seeked"].includes(String(payload.event)) ||
+        typeof payload.time !== "number" ||
+        !Number.isFinite(payload.time) ||
+        payload.time < 0
       ) {
         return;
       }
 
+      const currentTime = payload.time;
+      const duration =
+        typeof payload.duration === "number" &&
+        Number.isFinite(payload.duration) &&
+        payload.duration > 0
+          ? payload.duration
+          : undefined;
+      const eventProgressKey =
+        `lalawatch:progress:${mediaType}:${mediaId}:` +
+        `${eventSeason}:${eventEpisode}`;
+
       try {
-        window.localStorage.setItem(progressKey, String(currentTime));
+        window.localStorage.setItem(eventProgressKey, String(currentTime));
+        window.localStorage.setItem(vidariumProgressKey, String(currentTime));
       } catch (error) {
         console.error("Could not save playback progress:", error);
       }
 
       const checkpoint = Math.floor(currentTime / 10);
-      if (currentTime >= 1 && checkpoint > lastContinueWatchingCheckpoint.current) {
-        lastContinueWatchingCheckpoint.current = checkpoint;
+      if (lastContinueWatchingCheckpoint.current.key !== eventProgressKey) {
+        lastContinueWatchingCheckpoint.current = {
+          key: eventProgressKey,
+          checkpoint: -1,
+        };
+      }
+      if (
+        currentTime >= 1 &&
+        checkpoint > lastContinueWatchingCheckpoint.current.checkpoint
+      ) {
+        lastContinueWatchingCheckpoint.current.checkpoint = checkpoint;
         saveContinueWatchingEntry({
           mediaType,
           mediaId,
           title,
           backdropUrl,
-          ...(mediaType === "tv" ? { seasonNumber, episodeNumber } : {}),
-          ...(mediaType === "anime" ? { episodeNumber } : {}),
+          ...(mediaType === "tv"
+            ? { seasonNumber: eventSeason, episodeNumber: eventEpisode }
+            : {}),
+          ...(mediaType === "anime" ? { episodeNumber: eventEpisode } : {}),
           currentTime,
           duration,
           updatedAt: Date.now(),
@@ -286,38 +284,36 @@ export default function StreamingPlayer({
     progressKey,
     seasonNumber,
     title,
+    vidariumProgressKey,
   ]);
 
   let embedUrl: string | null = null;
   if (validId && mediaType === "movie") {
-    embedUrl = `https://vidy.st/movie/${validId}`;
+    embedUrl = `${VIDARIUM_ORIGIN}/embed/movie/${validId}`;
   } else if (
     validId &&
     mediaType === "tv" &&
     (!selectedSeason || episodeNumber <= episodeCount)
   ) {
-    embedUrl = `https://vidy.st/tv/${validId}/${seasonNumber}/${episodeNumber}`;
+    embedUrl = `${VIDARIUM_ORIGIN}/embed/tv/${validId}/${seasonNumber}/${episodeNumber}`;
   } else if (validId && mediaType === "anime") {
-    embedUrl = `https://vidy.st/anime/${validId}/${episodeNumber}`;
+    embedUrl = `${VIDARIUM_ORIGIN}/embed/anime/${validId}/${episodeNumber}`;
   }
 
   if (embedUrl) {
     const params = new URLSearchParams();
     const safeColor =
       typeof color === "string" && /^#?[0-9a-f]{6}$/i.test(color)
-        ? color.replace(/^#/, "").toUpperCase()
+        ? color.replace(/^#/, "").toLowerCase()
         : "DC2626";
     params.set("color", safeColor);
-    if (progressReady) {
-      params.set("progress", String(Math.floor(playbackProgress)));
+    if (progressReady && playbackProgress > 0) {
+      params.set("t", String(Math.floor(playbackProgress)));
     }
-    if (autoplay) params.set("autoplay", "true");
-    if (nextEpisode) params.set("nextEpisode", "true");
-    if (episodeSelector) params.set("episodeSelector", "true");
-    if (autoplayNextEpisode) params.set("autoplayNextEpisode", "true");
-
-    const query = params.toString();
-    embedUrl = `${embedUrl}?${query}`;
+    if (!autoplay) params.set("autoplay", "0");
+    params.set("autonext", autoplayNextEpisode ? "1" : "0");
+    params.set("episodes", episodeSelector || nextEpisode ? "1" : "0");
+    embedUrl = `${embedUrl}?${params.toString()}`;
   }
 
   const handleExit = () => {
@@ -406,7 +402,7 @@ export default function StreamingPlayer({
               src={embedUrl}
               title={`${title} ${mediaType === "tv" ? `season ${seasonNumber} episode ${episodeNumber}` : ""} player`}
               className="absolute inset-0 h-full w-full"
-              allow="encrypted-media; autoplay *; fullscreen *"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
               allowFullScreen
               loading="lazy"
               referrerPolicy="origin"

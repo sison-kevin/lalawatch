@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import HeroBanner, { type HeroItem } from "@/components/layout/HeroBanner";
+import BrowseByService from "@/components/movie/BrowseByService";
+import BrowseByStudio from "@/components/movie/BrowseByStudio";
 import ComfortShowSection, {
   ComfortShowSkeleton,
 } from "@/components/movie/ComfortShowSection";
@@ -14,6 +16,8 @@ import {
   getTrendingTV,
   getPopularTV,
   getTopRatedTV,
+  getKoreanDramas,
+  prioritizeTrendingKoreanDramas,
 } from "@/lib/tmdb";
 
 export default async function HomePage() {
@@ -28,6 +32,7 @@ export default async function HomePage() {
     comedy,
     drama,
     animation,
+    koreanDramas,
   ] = await Promise.all([
     getTrending(),
     getTrendingTV(),
@@ -39,8 +44,13 @@ export default async function HomePage() {
     getGenres(35),
     getGenres(18),
     getGenres(16),
+    getKoreanDramas(),
   ]);
 
+  const koreanDramasTrendingFirst = prioritizeTrendingKoreanDramas(
+    koreanDramas,
+    trendingTV,
+  );
   const featuredItems: HeroItem[] = (trending.results ?? [])
     .slice(0, 5)
     .map((movie) => ({
@@ -53,9 +63,13 @@ export default async function HomePage() {
 
       <HeroBanner items={featuredItems} />
 
-      <div className="mx-auto max-w-[1600px] space-y-3 px-4 py-10 sm:px-8 lg:px-10 lg:py-14">
+      <div className="mx-auto max-w-[1600px] space-y-12 px-4 py-10 sm:px-8 lg:px-10 lg:py-14">
 
         <ContinueWatching />
+
+        <BrowseByService />
+
+        <BrowseByStudio />
 
         <Suspense fallback={<ComfortShowSkeleton />}>
           <ComfortShowSection />
@@ -119,6 +133,13 @@ export default async function HomePage() {
           title="Animation"
           movies={animation.results}
           type="movie"
+        />
+
+        <MovieRow
+          title="Korean Dramas"
+          movies={koreanDramasTrendingFirst.results}
+          type="tv"
+          viewMoreHref="/korean-dramas"
         />
 
       </div>

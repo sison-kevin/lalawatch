@@ -19,6 +19,8 @@ type ComfortShowCarouselProps = {
   shows: TMDBPopularTitle[];
 };
 
+type ArtworkLoadState = "loaded" | "error";
+
 function playShuffleSound() {
   const AudioContextConstructor = window.AudioContext;
   if (!AudioContextConstructor) return;
@@ -77,6 +79,9 @@ export default function ComfortShowCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [favorites, setFavorites] = useState<number[]>([]);
   const [shuffling, setShuffling] = useState(false);
+  const [artworkStates, setArtworkStates] = useState<
+    Record<number, ArtworkLoadState>
+  >({});
   const trackRef = useRef<HTMLDivElement>(null);
   const shuffleTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -153,17 +158,27 @@ export default function ComfortShowCarousel({
             ✿
           </span>
           <div>
+            <p className="comfort-page-eyebrow comfort-home-eyebrow">
+              <Heart size={13} fill="currentColor" aria-hidden="true" />
+              Your personal cozy corner
+            </p>
             <h2 id="comfort-show-title" className="comfort-title">
-              My Comfort Show
+              My Comfort Shows
             </h2>
             <p className="comfort-subtitle">
-              Shows that make every moment better <span aria-hidden="true">♡</span>
+              Familiar favorites for slow days and cozy nights.
             </p>
           </div>
         </div>
-        <Link href="/my-comfort-show" className="comfort-view-more">
-          View more <ArrowRight size={15} aria-hidden="true" />
-        </Link>
+        <div className="comfort-heading-actions">
+          <span className="comfort-count-chip">
+            <Heart size={13} fill="currentColor" aria-hidden="true" />
+            {shows.length} {shows.length === 1 ? "pick" : "picks"}
+          </span>
+          <Link href="/my-comfort-show" className="comfort-view-more">
+            View more <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       {shows.length === 0 ? (
@@ -189,6 +204,7 @@ export default function ComfortShowCarousel({
               const isFavorite = favorites.includes(show.id);
               const title = show.name || show.title || "Untitled";
               const imagePath = show.backdrop_path || show.poster_path;
+              const artworkState = artworkStates[show.id];
               const year = show.first_air_date?.slice(0, 4) || "TV";
               const category = show.genres?.[0]?.name || "TV Series";
 
@@ -203,16 +219,40 @@ export default function ComfortShowCarousel({
                     className="comfort-card-link"
                     aria-label={`Watch ${title}`}
                   >
-                    <div className="comfort-artwork">
-                      {imagePath ? (
-                        <Image
-                          src={`https://image.tmdb.org/t/p/w780${imagePath}`}
-                          alt=""
-                          fill
-                          sizes="(max-width: 640px) 72vw, (max-width: 1024px) 34vw, 300px"
-                          className="comfort-artwork-image"
-                        />
-                      ) : (
+                    <div
+                      className="comfort-artwork"
+                      aria-busy={Boolean(imagePath) && artworkState === undefined}
+                    >
+                      {imagePath && artworkState !== "error" && (
+                        <>
+                          <Image
+                            src={`https://image.tmdb.org/t/p/w780${imagePath}`}
+                            alt=""
+                            fill
+                            sizes="(max-width: 640px) 72vw, (max-width: 1024px) 34vw, 300px"
+                            className={`comfort-artwork-image${artworkState === "loaded" ? " is-loaded" : ""}`}
+                            onLoad={() =>
+                              setArtworkStates((current) => ({
+                                ...current,
+                                [show.id]: "loaded",
+                              }))
+                            }
+                            onError={() =>
+                              setArtworkStates((current) => ({
+                                ...current,
+                                [show.id]: "error",
+                              }))
+                            }
+                          />
+                          {artworkState !== "loaded" && (
+                            <div
+                              className="comfort-artwork-loading"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </>
+                      )}
+                      {(!imagePath || artworkState === "error") && (
                         <div className="comfort-artwork-empty" aria-hidden="true">
                           <span>☁</span>
                           <span>♡</span>

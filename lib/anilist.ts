@@ -197,6 +197,23 @@ export async function getPopularAnimePage(page = 1, perPage = 50) {
   return fetchPopularAnimePage(page, perPage);
 }
 
+export async function getTrendingAnime() {
+  const data = await requestAniList<{
+    Page: { media: AniListAnimeSummary[] };
+  }>(
+    `query TrendingAnime($page: Int, $perPage: Int) {
+      Page(page: $page, perPage: $perPage) {
+        media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+          ${animeFields}
+        }
+      }
+    }`,
+    { page: 1, perPage: 10 },
+  );
+
+  return data.Page.media;
+}
+
 export async function searchAnime(query: string, page = 1) {
   const data = await requestAniList<AnimeSearchPageData>(
     `query SearchAnime($search: String, $page: Int) {
